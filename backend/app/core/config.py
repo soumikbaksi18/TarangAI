@@ -34,11 +34,10 @@ class Settings(BaseSettings):
     sarvam_tts_pace: float = 1.05
     # Image-capable model on Sarvam's V2 chat completions: identifies products from a photo
     sarvam_vision_model: str = "gemma4"
-
-    # DeepSeek (the agent's brain, OpenAI-compatible chat + tool calling)
-    deepseek_api_key: str = ""
-    deepseek_base_url: str = "https://api.deepseek.com"
-    deepseek_model: str = "deepseek-chat"
+    # The agent's brain on Sarvam's V2 chat completions (tool calling + JSON): counter agent,
+    # product extraction and romanised names. reasoning_effort: none | low | medium | high ("" = model default)
+    sarvam_llm_model: str = "sarvam-105b"
+    sarvam_llm_reasoning_effort: str = "none"
 
     # Cashfree PG (orders + dynamic UPI QR)
     cashfree_app_id: str = ""
@@ -52,10 +51,6 @@ class Settings(BaseSettings):
     @property
     def sarvam_enabled(self) -> bool:
         return bool(self.sarvam_api_key.strip())
-
-    @property
-    def deepseek_enabled(self) -> bool:
-        return bool(self.deepseek_api_key.strip())
 
     @property
     def cashfree_enabled(self) -> bool:

@@ -173,7 +173,7 @@ function MenuSheet({
         ) : (
           <>
             <Dot on={!!status?.integrations.sarvam} label="Sarvam voice" off="Off" />
-            <Dot on={!!status?.integrations.deepseek} label="AI brain" off="Rules" />
+            <Dot on={!!status?.integrations.llm} label="AI brain" off="Rules" />
             <Dot
               on={!!status?.integrations.cashfree}
               label={`Cashfree${status?.integrations.cashfree ? ` · ${status.integrations.cashfree_env}` : ""}`}

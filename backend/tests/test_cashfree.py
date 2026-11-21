@@ -48,7 +48,7 @@ class FakeCashfree:
 @pytest.fixture
 def live(monkeypatch):
     s = get_settings()
-    for key in ("sarvam_api_key", "deepseek_api_key", "public_backend_url"):
+    for key in ("sarvam_api_key", "public_backend_url"):
         monkeypatch.setattr(s, key, "")
     monkeypatch.setattr(s, "cashfree_app_id", "TEST_APP")
     monkeypatch.setattr(s, "cashfree_secret_key", "test_secret")

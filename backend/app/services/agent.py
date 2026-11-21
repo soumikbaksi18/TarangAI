@@ -76,7 +76,7 @@ Rules:
 - If something is not in the catalogue, or is OUT OF STOCK, call mark_unavailable and politely say it is not available; suggest a close alternative from the catalogue if there is one. Never invent items or prices.
 - When the customer says they are done ("that's all", "bas", "nothing else", "bill please", "pack it") or asks to pay, for the QR code or for a payment link, call checkout. Then tell them their total and that the payment QR is on the screen to scan with any UPI app. Never say you cannot give a QR or payment link.
 - Answer price questions from the catalogue.
-- Your reply is translated into {language_name(session.customer_lang)} and spoken aloud. Write short, warm, simple English: at most 2 short sentences, no lists, no markdown, no emojis, no SKUs. Write amounts like ₹80. Say what changed and ask if they need anything else.
+- Your reply is spoken aloud to the customer. Write it in {language_name(session.customer_lang)}, in that language's own script (the language the customer is speaking now), never in another language. Keep it short, warm and simple: at most 2 short sentences, no lists, no markdown, no emojis, no SKUs. Write amounts like ₹80. Say what changed and ask if they need anything else.
 
 Current stage: {stage_note}
 
@@ -228,12 +228,54 @@ async def _rule_agent(session: Session, text_en: str, native: str) -> AsyncItera
     yield {"type": "reply", "text": " ".join(parts)}
 
 
+# ---------------------------------------------------------------- reply language
+
+_INDIC = re.compile(r"[ऀ-෿]")  # Devanagari … Malayalam/Sinhala: every Indian script we speak
+_LATIN = re.compile(r"[A-Za-z]")
+
+
+def _looks_english(text: str) -> bool:
+    indic, latin = len(_INDIC.findall(text)), len(_LATIN.findall(text))
+    return indic <= 0.2 * (indic + latin)
+
+
+async def _localise_reply(text: str, target: str) -> tuple[str, str]:
+    """The agent's reply → (what the customer hears in `target`, an English copy for the records).
+
+    The model is asked to answer in the customer's language but may still answer in English
+    (or the rule-based agent did), so check which language it is in before translating.
+    """
+    try:
+        if _looks_english(text):
+            return (await sarvam.translate(text, "en-IN", target) if target != "en-IN" else text), text
+        english, source = await sarvam.translate_detect(text, "en-IN")
+        source = source if source in LANGUAGES else None
+        if target == "en-IN":
+            return english, english
+        if source == target or source is None:
+            return text, english
+        # Answered in a different Indian language than the customer is speaking
+        return await sarvam.translate(text, source, target), english
+    except Exception as exc:
+        log.warning("reply translation failed: %s", exc)
+        return text, text
+
+
 # ---------------------------------------------------------------- the turn
 
-def _update_language(session: Session, detected: str | None) -> None:
+def _update_language(session: Session, detected: str | None, said: str = "") -> None:
+    """Reply in whatever language the customer used last.
+
+    Language-ID on one or two words in Latin letters ("OK", "Maggi", "bas") is unreliable, so
+    those don't switch the conversation. Native script ("ಟೊಮ್ಯಾಟೊ ಕೊಡಿ"), a romanised sentence
+    ("ek aam bhi dena") or a full English sentence do.
+    """
     if session.lang_locked or detected not in LANGUAGES:
         return
-    if detected != "en-IN" or session.customer_lang is None:
+    short_latin = _looks_english(said) and len(said.split()) < 3
+    if session.customer_lang is None:
+        session.customer_lang = "en-IN" if short_latin else detected
+    elif not short_latin:
         session.customer_lang = detected
 
 
@@ -278,7 +320,7 @@ async def customer_turn(
             yield {"type": "error", "message": "I didn't catch anything. Please speak again."}
             return
 
-        _update_language(session, detected)
+        _update_language(session, detected, native)
         await catalog.ensure_language(session.customer_lang)
 
         # 2. Understand
@@ -324,11 +366,7 @@ async def customer_turn(
 
         # 4. Speak (text first, audio when ready)
         yield {"type": "step", "step": "speaking"}
-        try:
-            reply = await sarvam.translate(reply_en, "en-IN", session.lang) if session.lang != "en-IN" else reply_en
-        except Exception as exc:
-            log.warning("reply translation failed: %s", exc)
-            reply = reply_en
+        reply, reply_en = await _localise_reply(reply_en, session.lang)
         amsg = session.add_message(role="agent", to="customer", lang=session.lang, text=reply, text_en=reply_en,
                                    translations={session.lang: reply}, kind="speech")
         yield {"type": "agent_message", "message": amsg.to_dict()}

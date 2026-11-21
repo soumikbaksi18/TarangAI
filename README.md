@@ -5,7 +5,7 @@ Customers speak their language. Shopkeepers sell in theirs. TarangAI translates,
 A voice agent behind the counter of a kirana shop:
 
 1. **Listen**: the customer speaks in any Indian language (or types, even romanised: "rendu kilo thakkali"). Sarvam speech-to-text transcribes it and detects the language.
-2. **Think**: a DeepSeek agent with tools finds each item in the shop's inventory, by any of its names, and fills the basket live on screen. Items the shop doesn't sell, or has run out of, are flagged and the agent suggests an alternative.
+2. **Think**: a Sarvam-105B agent with tools finds each item in the shop's inventory, by any of its names, and fills the basket live on screen. Items the shop doesn't sell, or has run out of, are flagged and the agent suggests an alternative.
 3. **Speak**: the agent answers in the customer's language with Sarvam translation and text-to-speech.
 4. **Hand off**: when the customer says "that's all", the order goes to the shopkeeper in *their* language, read aloud. The shopkeeper ticks items packed or out of stock, and can talk back. Their words reach the customer translated.
 5. **Collect**: the shopkeeper requests payment, and Cashfree creates an order for the exact total plus a dynamic UPI QR (on the Cashfree terminal if `CASHFREE_TERMINAL_ID` is set, otherwise a Cashfree UPI QR). The money settles straight to the merchant's Cashfree account. When it's paid, both sides hear "payment received" in their own language.
@@ -17,7 +17,7 @@ A voice agent behind the counter of a kirana shop:
 cd backend
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
-cp .env.example .env        # add SARVAM_API_KEY, DEEPSEEK_API_KEY, CASHFREE_APP_ID/SECRET_KEY
+cp .env.example .env        # add SARVAM_API_KEY, CASHFREE_APP_ID/SECRET_KEY
 fastapi dev app/main.py     # http://localhost:8000
 
 # frontend (terminal 2)
@@ -34,10 +34,10 @@ A phone app for the shopkeeper. On a laptop it opens in a phone frame; on a phon
 - **Inventory**: search in any language, filter by shelf, low or out of stock, change stock with − / +, and tap a product to edit or delete it.
 - **Add products**, three ways:
   - **Scan**: take a photo of a pack, or of loose produce. Sarvam's vision model reads the brand, name, size and MRP. A barcode the phone detects is looked up on Open Food Facts.
-  - **Speak**: for example *"ಐದು ಕಿಲೋ ಟೊಮ್ಯಾಟೊ, ಕಿಲೋಗೆ ನಲವತ್ತು"*. Sarvam transcribes and translates, and DeepSeek turns it into products. Several products can go in one sentence.
+  - **Speak**: for example *"ಐದು ಕಿಲೋ ಟೊಮ್ಯಾಟೊ, ಕಿಲೋಗೆ ನಲವತ್ತು"*. Sarvam transcribes and translates, and Sarvam-105B turns it into products. Several products can go in one sentence.
   - **Type**: free text in any language, or a blank form.
 
-  Each result is a draft the merchant checks before saving. A product already on the shelf is restocked rather than duplicated. New products get names in six languages (Sarvam Translate) and romanised spellings (DeepSeek), so a customer at the counter can order them by voice straight away.
+  Each result is a draft the merchant checks before saving. A product already on the shelf is restocked rather than duplicated. New products get names in six languages (Sarvam Translate) and romanised spellings (Sarvam-105B), so a customer at the counter can order them by voice straight away.
 
 The merchant profile and inventory live in SQLite (`backend/data/tarang.db`, seeded with the demo shelf on first run). Product photos are stored in `backend/data/uploads/`. Sales at the counter reduce stock in the same database.
 

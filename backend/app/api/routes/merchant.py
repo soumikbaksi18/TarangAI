@@ -48,7 +48,7 @@ def _profile_response() -> dict:
         "onboarded": merchant.onboarded(),
         "profile": merchant.public_profile(),
         "cashfree": {"enabled": cashfree.enabled(), "env": s.cashfree_env, "terminal": cashfree.terminal_status()},
-        "integrations": {"sarvam": sarvam.enabled(), "deepseek": llm.enabled()},
+        "integrations": {"sarvam": sarvam.enabled(), "llm": llm.enabled()},
     }
 
 

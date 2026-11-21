@@ -95,7 +95,7 @@ export interface SessionSummary {
 
 export interface Status {
   shop: { name: string; city: string; merchant_lang: string; onboarded?: boolean };
-  integrations: { sarvam: boolean; deepseek: boolean; cashfree: boolean; cashfree_env: string };
+  integrations: { sarvam: boolean; llm: boolean; llm_model?: string; cashfree: boolean; cashfree_env: string };
 }
 
 export interface InventoryItem {
@@ -148,7 +148,7 @@ export interface MerchantState {
   onboarded: boolean;
   profile: MerchantProfile | null;
   cashfree: { enabled: boolean; env: string; terminal: { terminal_id: number | null; terminal_error: string | null } };
-  integrations: { sarvam: boolean; deepseek: boolean };
+  integrations: { sarvam: boolean; llm: boolean };
 }
 
 export interface ProductDraft {

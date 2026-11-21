@@ -13,7 +13,7 @@ from app.services import catalog
 def offline(monkeypatch):
     """Run without any external service: rule-based agent, no TTS, mock payments."""
     s = get_settings()
-    for key in ("sarvam_api_key", "deepseek_api_key", "cashfree_app_id", "cashfree_secret_key"):
+    for key in ("sarvam_api_key", "cashfree_app_id", "cashfree_secret_key"):
         monkeypatch.setattr(s, key, "")
     stock = {sku: item.stock for sku, item in INVENTORY.items()}
     yield

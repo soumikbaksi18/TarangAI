@@ -22,7 +22,7 @@ type State = "idle" | "listening" | "thinking";
 
 /**
  * Tap, say the products with price and quantity in any language, and stop talking.
- * Sarvam transcribes and translates; DeepSeek turns the sentence into drafts.
+ * Sarvam transcribes and translates; Sarvam-105B turns the sentence into drafts.
  */
 export function VoiceCapture({ lang, onDrafts }: { lang?: string; onDrafts: (d: ProductDraft[]) => void }) {
   const [state, setState] = useState<State>("idle");

@@ -4,7 +4,7 @@
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
-cp .env.example .env   # fill in Sarvam, DeepSeek and Cashfree keys
+cp .env.example .env   # fill in Sarvam and Cashfree keys
 fastapi dev app/main.py   # http://localhost:8000, docs at /docs
 pytest                    # runs offline: no keys needed
 ```
@@ -13,14 +13,13 @@ Every integration degrades gracefully, so the app runs with any subset of keys:
 
 | Key missing | What happens |
 | --- | --- |
-| `SARVAM_API_KEY` | No voice: type instead. Replies stay in English. |
-| `DEEPSEEK_API_KEY` | A rule-based agent parses items and quantities instead of the LLM. |
+| `SARVAM_API_KEY` | No voice: type instead. Replies stay in English, and a rule-based agent parses items and quantities instead of the LLM (Sarvam-105B). |
 | `CASHFREE_*` | Payments run in demo mode with a "Simulate UPI payment" button. With sandbox keys the QR is a real Cashfree QR and the button uses Cashfree's payment simulator. `CASHFREE_TERMINAL_ID` is optional. |
 
 ## Layout
 
 - `app/data/inventory.py`: the shop's shelf. One record per item, with names in Hindi, Tamil, Kannada, Telugu, Bengali and Marathi plus romanised spellings. Other languages are translated by Sarvam at runtime and cached.
-- `app/services/agent.py`: the counter agent. It hears (Sarvam STT), understands (Sarvam translate), thinks (DeepSeek with tools: `search_inventory`, `add_to_basket`, `set_quantity`, `remove_from_basket`, `mark_unavailable`, `checkout`, which sends the order to the shopkeeper and raises the Cashfree UPI QR) and speaks (Sarvam translate + TTS). Each step is streamed to the UI as NDJSON.
+- `app/services/agent.py`: the counter agent. It hears (Sarvam STT), understands (Sarvam translate), thinks (Sarvam-105B with tools: `search_inventory`, `add_to_basket`, `set_quantity`, `remove_from_basket`, `mark_unavailable`, `checkout`, which sends the order to the shopkeeper and raises the Cashfree UPI QR) and speaks (Sarvam translate + TTS). Each step is streamed to the UI as NDJSON.
 - `app/services/orders.py`: shopkeeper hand-off, out-of-stock handling, checkout (Cashfree order + dynamic UPI QR), and payment confirmation. Every announcement is spoken to each side in their own language.
 - `app/services/catalog.py`: fuzzy search across every name of every item, plus localised names and units.
 - `app/services/{sarvam,llm,cashfree}.py`: thin API clients.

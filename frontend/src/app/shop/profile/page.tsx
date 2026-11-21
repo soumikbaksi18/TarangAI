@@ -145,7 +145,7 @@ export default function ShopProfilePage() {
 
       <div className="mt-3 flex items-center justify-between gap-3 px-2 text-xs text-muted">
         <span>
-          Voice {merchant.integrations.sarvam ? "on" : "off"} · AI {merchant.integrations.deepseek ? "on" : "off"}
+          Voice {merchant.integrations.sarvam ? "on" : "off"} · AI {merchant.integrations.llm ? "on" : "off"}
         </span>
         <button onClick={reset} className={`font-semibold ${confirmReset ? "text-bad" : "text-muted"}`}>
           {confirmReset ? "Tap again to start over" : "Start over"}

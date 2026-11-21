@@ -1,7 +1,7 @@
 """Turn what the merchant shows or says into product drafts for the shelf.
 
 Three inputs, one output (a list of drafts the merchant confirms before saving):
-  * voice  "ಐದು ಕಿಲೋ ಟೊಮ್ಯಾಟೊ, ಕಿಲೋಗೆ ನಲವತ್ತು"  -> Sarvam STT + translate -> DeepSeek -> drafts
+  * voice  "ಐದು ಕಿಲೋ ಟೊಮ್ಯಾಟೊ, ಕಿಲೋಗೆ ನಲವತ್ತು"  -> Sarvam STT + translate -> Sarvam LLM -> drafts
   * scan   a photo of the pack -> Sarvam vision model (+ barcode -> Open Food Facts as a hint)
   * text   typed, in any language (same path as voice, minus the speech step)
 Each draft says whether it matches a product already on the shelf (then saving restocks it).
@@ -66,7 +66,7 @@ async def drafts_from_photo(image: bytes | None, mime: str, barcode: str | None,
 
     The photo goes to Sarvam's vision model, which reads the pack (name, brand, size, MRP) the way
     a person would; plain OCR can't read curved, stylised packaging. A barcode found in Open Food
-    Facts is passed in as a strong hint. Without a photo or Sarvam, the barcode alone goes to DeepSeek.
+    Facts is passed in as a strong hint. Without a photo or Sarvam, the barcode alone goes to the Sarvam LLM.
     """
     hint = ""
     if off:
@@ -158,7 +158,7 @@ def _normalise(p: dict, source: str) -> dict | None:
 
 
 def _fallback_draft(name: str, pack: str = "") -> dict:
-    """Without DeepSeek: best-effort single draft the merchant completes by hand."""
+    """Without the LLM (no Sarvam key): best-effort single draft the merchant completes by hand."""
     hit = catalog.search(name, limit=1, min_score=0.8)
     match = hit[0][0] if hit else None
     return {

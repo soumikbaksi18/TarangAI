@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef } from "react";
+import { Features } from "./Features";
 import "./landing.css";
 
 /** Hero grid: the languages Tarang speaks, each in its own script. */
@@ -381,6 +382,7 @@ export function Landing() {
       { rootMargin: "0px 0px -12% 0px" },
     );
     root.querySelectorAll(".reveal").forEach((el) => io.observe(el));
+    root.classList.add("reveal-on");
 
     function loop(now: number) {
       if (!state.alive) return;
@@ -443,7 +445,7 @@ export function Landing() {
       window.removeEventListener("scroll", onScrollPassive);
       window.removeEventListener("resize", onResize);
       io.disconnect();
-      root.classList.remove("ready");
+      root.classList.remove("ready", "reveal-on");
       snap.forEach((html, el) => {
         el.innerHTML = html;
       });
@@ -528,23 +530,61 @@ export function Landing() {
           </div>
         </section>
 
+        <div className="below below-feat">
+          <Features />
+        </div>
+
         <section className="split" id="split">
           <div className="l">
+            <p className="split-eyebrow">For kirana operators</p>
             <h2 id="h2">
               AI teammate that sells
               <br />
               like you speak
             </h2>
             <div id="row">
-              <h3>Kirana operators</h3>
-              <p>
-                <strong>Hear every customer. Bill in your language. Collect on UPI.</strong> Tarang runs speech,
-                translation, inventory match, and checkout — so your counter stays focused on packing and people.
+              <p className="lede">
+                Tarang handles speech, translation, stock matching and checkout, so the counter stays focused on
+                packing and people.
               </p>
+              <ul className="points">
+                <li>
+                  <span className="pt-ic" aria-hidden>
+                    <svg viewBox="0 0 20 20"><path d="M10 2.5a2.5 2.5 0 0 1 2.5 2.5v5a2.5 2.5 0 0 1-5 0V5A2.5 2.5 0 0 1 10 2.5ZM5 9.5a5 5 0 0 0 10 0M10 14.5v3" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" /></svg>
+                  </span>
+                  <span>
+                    <strong>Hear every customer</strong>
+                    In 11 languages, without asking which one
+                  </span>
+                </li>
+                <li>
+                  <span className="pt-ic" aria-hidden>
+                    <svg viewBox="0 0 20 20"><path d="M3.5 5h8M7.5 3v2M5.5 5c.6 3 2.4 5.2 5 6.5M9.5 5c-.6 3-2.6 5.6-6 7M11 17l3.3-8 3.2 8M12.2 14.5h4.3" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
+                  </span>
+                  <span>
+                    <strong>Bill in your language</strong>
+                    The order is read back to you, line by line
+                  </span>
+                </li>
+                <li>
+                  <span className="pt-ic" aria-hidden>
+                    <svg viewBox="0 0 20 20"><path d="M3 3h5v5H3zM12 3h5v5h-5zM3 12h5v5H3zM12 12h2v2h-2zM15 15h2v2h-2z" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" /></svg>
+                  </span>
+                  <span>
+                    <strong>Collect on UPI</strong>
+                    A QR for the exact total, confirmed on screen
+                  </span>
+                </li>
+              </ul>
+              <DemoBtn className="lg on-dark" label="Try the counter" />
             </div>
           </div>
           <div className="r">
             <div className="mock" aria-label="Example sale on the counter screen">
+              <div className="mock-top">
+                <span className="live" aria-hidden />
+                Live at the counter
+              </div>
               <div className="bubble cust" lang="ta">
                 <span className="who">Customer · தமிழ்</span>
                 ரெண்டு கிலோ தக்காளி, ஒரு பால், ஒரு கிலோ அரிசி
@@ -574,7 +614,10 @@ export function Landing() {
                   <strong>₹170</strong>
                 </div>
                 <div className="paid">
-                  <span className="tick" aria-hidden />
+                  <svg className="tick" viewBox="0 0 16 16" aria-hidden>
+                    <circle cx="8" cy="8" r="8" fill="#1fa45a" />
+                    <path d="m4.8 8.2 2.1 2.1 4.3-4.4" fill="none" stroke="#fff" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
                   Paid by UPI
                 </div>
               </div>

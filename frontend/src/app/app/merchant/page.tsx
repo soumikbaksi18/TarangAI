@@ -189,7 +189,7 @@ export default function MerchantPage() {
             {/* ------------------------------------------------ right: the customer */}
             <section
               aria-label="Customer"
-              className="mb-1 flex w-[340px] shrink-0 flex-col rounded-[20px] bg-surface shadow-[0_0_0_1px_var(--line),0_24px_48px_-32px_rgba(20,21,26,.25)]"
+              className="mb-1 flex w-[340px] shrink-0 flex-col rounded-[20px] bg-surface shadow-[0_0_0_1px_var(--line),0_24px_48px_-32px_rgba(11,29,58,.25)]"
             >
               <header className="flex shrink-0 items-center justify-between gap-2 px-5 pb-2 pt-4">
                 <div className="min-w-0">
@@ -288,7 +288,7 @@ export default function MerchantPage() {
               setPinned(false);
               setOrdersOpen(false);
             }}
-            className="press mb-3 h-11 w-full rounded-full bg-accent-soft text-sm font-semibold text-[#4B45D6]"
+            className="press mb-3 h-11 w-full rounded-full bg-accent-soft text-sm font-semibold text-[#4a63d8]"
           >
             Follow the newest order
           </button>

@@ -1,30 +1,30 @@
 @import "tailwindcss";
 
 /* =====================================================================
-   TarangAI design system: "Daylight Prism"
-   Clean white surfaces on a cool canvas, ink-black actions, and soft
-   spectrum light (lavender → periwinkle → sky → cyan) for the AI moments.
+   TarangAI design system: "Daylight Prism", aligned with the landing page.
+   White surfaces on a cool canvas, navy actions with a teal signal dot,
+   and a soft sky-blue glow (white → periwinkle → sky) behind it all.
    ===================================================================== */
 :root {
   /* surfaces */
-  --canvas: #fbfbfd;
+  --canvas: #f9fbfe;
   --surface: #ffffff;
-  --surface-2: #f4f4f8;
-  --surface-3: #eceef3;
+  --surface-2: #f3f6fb;
+  --surface-3: #e9eef6;
 
   /* text */
-  --ink: #14151a;
-  --foreground: #1c1d24;
-  --muted: #5e6270;
-  --subtle: #868b9c;
+  --ink: #0b1d3a;
+  --foreground: #13233f;
+  --muted: #55647e;
+  --subtle: #8a97ad;
 
   /* lines */
-  --line: #e7e8ee;
-  --line-strong: #d9dae2;
+  --line: #e6ebf4;
+  --line-strong: #d6deeb;
 
   /* brand + status */
-  --accent: #5b4fe0;
-  --accent-soft: #ecebfe;
+  --accent: #5b7cf0;
+  --accent-soft: #eef2fe;
   --good: #1b7a43;
   --good-soft: #e9f7ef;
   --bad: #e0464c;
@@ -37,10 +37,11 @@
   --peri: #aec2ff;
   --sky: #96c0f6;
   --cyan: #a9e4f5;
+  --dot: #2fe0d0;
   --spectrum: #7a5cff, #2e86ff, #16c5e6, #19cb87, #ffb020, #ff5ca8, #7a5cff;
 
-  --shadow-card: inset 0 0 0 1px var(--line), 0 8px 24px -14px rgba(20, 21, 26, 0.18);
-  --shadow-pop: 0 0 0 1px var(--line), 0 16px 40px -10px rgba(20, 21, 26, 0.2);
+  --shadow-card: inset 0 0 0 1px var(--line), 0 8px 24px -14px rgba(11, 29, 58, 0.18);
+  --shadow-pop: 0 0 0 1px var(--line), 0 16px 40px -10px rgba(11, 29, 58, 0.2);
 }
 
 @theme inline {
@@ -68,7 +69,7 @@
   --color-cyan: var(--cyan);
   --shadow-card: var(--shadow-card);
   --shadow-pop: var(--shadow-pop);
-  --font-sans: var(--font-hanken), var(--font-deva), var(--font-knda), var(--font-taml), var(--font-telu), var(--font-gujr),
+  --font-sans: var(--font-inter-tight), var(--font-hanken), var(--font-deva), var(--font-knda), var(--font-taml), var(--font-telu), var(--font-gujr),
     var(--font-beng), var(--font-mlym), var(--font-guru), var(--font-orya), "Nirmala UI", system-ui, sans-serif;
   --font-mono: var(--font-geist-mono);
 }
@@ -108,46 +109,101 @@ button {
   background: var(--canvas);
   isolation: isolate;
 }
-/* Light columns: five panes of soft colour fading down, split by white seams,
-   breathing slowly out of step. Pure gradients, cheap for a small ARM board. */
+/* The landing page's sky: a periwinkle-to-sky glow pouring from the top,
+   a little lavender in the lower corners, breathing slowly. One layer, no seams. */
 .flames {
   position: absolute;
   inset: 0;
   z-index: -1;
   overflow: hidden;
   pointer-events: none;
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
 }
 .flames > span {
-  position: relative;
-  border-right: 1px solid rgba(255, 255, 255, 0.85);
+  display: none;
 }
-.flames > span:last-child {
-  border-right: 0;
-}
-.flames > span::before {
+.flames::before,
+.flames::after {
   content: "";
   position: absolute;
   inset: 0;
-  background: linear-gradient(to bottom, var(--t) 0%, rgba(251, 251, 253, 0) var(--h));
-  animation: shimmer 9s ease-in-out infinite;
-  animation-delay: var(--d);
 }
-.flames > span:nth-child(1) { --t: #e2d8ff; --h: 64%; --d: 0s; }
-.flames > span:nth-child(2) { --t: #d9deff; --h: 50%; --d: -2s; }
-.flames > span:nth-child(3) { --t: #edf0f8; --h: 32%; --d: -4s; }
-.flames > span:nth-child(4) { --t: #d5e6ff; --h: 56%; --d: -1s; }
-.flames > span:nth-child(5) { --t: #c9e2ff; --h: 72%; --d: -3s; }
+.flames::before {
+  background:
+    radial-gradient(85% 62% at 50% -14%, #a9dcf3 0%, #d2daff 42%, rgba(249, 251, 254, 0) 78%),
+    radial-gradient(40% 45% at 0% 100%, rgba(210, 218, 255, 0.7), rgba(249, 251, 254, 0) 70%),
+    radial-gradient(40% 45% at 100% 100%, rgba(169, 220, 243, 0.55), rgba(249, 251, 254, 0) 70%);
+  animation: sky 10s ease-in-out infinite;
+}
 .flames::after {
   /* keeps the middle calm so text stays crisp */
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: radial-gradient(60% 46% at 50% 56%, rgba(251, 251, 253, 0.92), rgba(251, 251, 253, 0) 100%);
+  background: radial-gradient(55% 42% at 50% 58%, rgba(249, 251, 254, 0.85), rgba(249, 251, 254, 0) 100%);
 }
-@keyframes shimmer {
-  50% { opacity: 0.62; }
+@keyframes sky {
+  50% { opacity: 0.75; transform: translateY(-2%); }
+}
+
+/* the landing's signature: a glowing teal dot on navy buttons */
+.sig-dot {
+  width: 9px;
+  height: 9px;
+  flex-shrink: 0;
+  border-radius: 999px;
+  background: var(--dot);
+  box-shadow: 0 0 10px rgba(47, 224, 208, 0.75);
+}
+
+/* ------------------------------------------------------------- counter device mockup (desktop) */
+.device-desk {
+  background:
+    radial-gradient(70% 55% at 50% 0%, rgba(143, 213, 241, 0.55), transparent 70%),
+    radial-gradient(50% 50% at 0% 100%, rgba(210, 218, 255, 0.8), transparent 70%),
+    linear-gradient(180deg, #eef4fb 0%, #e3eaf5 100%);
+}
+.device-shell {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 18px 18px 14px;
+  border-radius: 28px;
+  background: linear-gradient(160deg, #f4f6fa 0%, #e6eaf2 55%, #dfe4ee 100%);
+  box-shadow:
+    0 0 0 1px rgba(18, 24, 48, 0.08),
+    0 1px 0 rgba(255, 255, 255, 0.85) inset,
+    0 36px 80px -28px rgba(30, 40, 90, 0.5),
+    0 12px 28px -12px rgba(30, 40, 90, 0.28);
+}
+.device-speaker {
+  width: 72px;
+  height: 5px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #c5cad6, #aeb5c4);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.65);
+}
+.device-home {
+  width: 36px;
+  height: 36px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(120, 128, 148, 0.35);
+  background: radial-gradient(circle at 40% 35%, #fafbfd, #e8ecf4 70%);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.7) inset;
+}
+.device-stand {
+  width: 120px;
+  height: 28px;
+  margin: 0 auto;
+  background: linear-gradient(180deg, #c9d0de, #aeb6c8);
+  clip-path: polygon(18% 0, 82% 0, 100% 100%, 0 100%);
+  box-shadow: 0 6px 14px -8px rgba(30, 40, 90, 0.45);
+}
+.device-base {
+  width: 220px;
+  height: 10px;
+  margin: -2px auto 0;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #b8c0d0, #9aa3b6);
+  box-shadow: 0 10px 24px -8px rgba(30, 40, 90, 0.4);
 }
 
 /* ------------------------------------------------------------- surfaces */
@@ -293,15 +349,15 @@ button {
 /* shader orb frame (see Orb.tsx) */
 .orb-shell {
   box-shadow:
-    0 0 0 1px rgba(20, 21, 26, 0.06),
-    0 28px 60px -30px rgba(91, 79, 224, 0.6);
+    0 0 0 1px rgba(11, 29, 58, 0.06),
+    0 28px 60px -30px rgba(91, 124, 240, 0.6);
   transition: box-shadow 0.3s;
 }
 .orb-shell[data-active="true"] {
   box-shadow:
     0 0 0 8px rgba(124, 132, 255, 0.1),
-    0 0 0 1px rgba(20, 21, 26, 0.06),
-    0 28px 60px -30px rgba(91, 79, 224, 0.7);
+    0 0 0 1px rgba(11, 29, 58, 0.06),
+    0 28px 60px -30px rgba(91, 124, 240, 0.7);
 }
 
 /* type-on greeting caret, listening dots */
@@ -336,7 +392,7 @@ button {
 .mini-steps span:nth-child(3) { animation-delay: 3s; }
 .mini-steps span:nth-child(4) { animation-delay: 4.5s; }
 @keyframes mini {
-  0%, 18% { background: #ecebfe; color: #4b45d6; transform: translateY(-2px); }
+  0%, 18% { background: #eef2fe; color: #4a63d8; transform: translateY(-2px); }
   28%, 100% { background: var(--surface-2); color: var(--muted); transform: none; }
 }
 .icon-pulse { animation: i-pulse 1.8s ease-in-out infinite; }
@@ -471,10 +527,10 @@ button {
 @keyframes pdot {
   0%,
   100% {
-    box-shadow: 0 0 0 0 var(--pdot-glow, rgba(91, 79, 224, 0.35));
+    box-shadow: 0 0 0 0 var(--pdot-glow, rgba(91, 124, 240, 0.35));
   }
   50% {
-    box-shadow: 0 0 0 6px rgba(91, 79, 224, 0);
+    box-shadow: 0 0 0 6px rgba(91, 124, 240, 0);
   }
 }
 
@@ -513,7 +569,7 @@ button {
 @keyframes item-flash {
   0%,
   35% {
-    background: #f1efff;
+    background: #eef2fe;
   }
   100% {
     background: rgba(241, 239, 255, 0);
@@ -524,7 +580,7 @@ button {
   .pdot,
   .j-track::after,
   .item-new,
-  .flames > span::before,
+  .flames::before,
   .caret,
   .dots i,
   .mini-steps span,
@@ -549,4 +605,101 @@ button {
   }
 }
 
+/* ------------------------------------------------------------- home screen */
+
+/* headline accent: the prism, dark enough to read at display size */
+.prism-text {
+  background: linear-gradient(92deg, #5b7cf0 0%, #4a8fe8 50%, #2fb3d6 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* sound ripples (tarang) spreading sideways from the orb; the mask keeps them off the text above and below */
+.ripples {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 940px;
+  height: 236px;
+  transform: translate(-50%, -50%);
+  overflow: hidden;
+  pointer-events: none;
+  -webkit-mask-image: radial-gradient(ellipse closest-side, #000 45%, transparent 100%);
+  mask-image: radial-gradient(ellipse closest-side, #000 45%, transparent 100%);
+}
+.ripples i {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  border-radius: 9999px;
+  border: 1px solid rgba(91, 124, 240, 0.38);
+  transform: translate(-50%, -50%);
+  opacity: 0.45;
+  animation: ripple 4.5s ease-in-out infinite;
+}
+.ripples[data-live="true"] i {
+  animation-duration: 1.8s;
+  border-color: rgba(91, 124, 240, 0.5);
+}
+@keyframes ripple {
+  0%, 100% { opacity: 0.45; }
+  25% { opacity: 1; }
+}
+
+/* a language, floating beside the orb; tap to pick it */
+.lang-chip {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 9999px;
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--ink);
+  background: rgba(255, 255, 255, 0.88);
+  box-shadow:
+    inset 0 0 0 1px var(--line),
+    0 8px 20px -12px rgba(63, 72, 160, 0.4);
+}
+.lang-chip[data-tier="1"] {
+  height: 32px;
+  padding: 0 12px;
+  font-size: 13px;
+  color: var(--muted);
+  background: rgba(255, 255, 255, 0.6);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.lang-chip[aria-pressed="true"] {
+  color: #fff;
+  background: var(--accent);
+  box-shadow: 0 10px 22px -10px rgba(91, 124, 240, 0.7);
+}
+.lang-chip > span {
+  display: block;
+  animation: drift 7s ease-in-out infinite;
+}
+@keyframes drift {
+  50% { transform: translateY(-4px); }
+}
+
+/* prism light spilling from under the main action */
+.cta-glow {
+  position: absolute;
+  inset: 14px 22px -6px;
+  border-radius: 9999px;
+  background: linear-gradient(90deg, #5b7cf0, #8fd5f1, #2fe0d0);
+  filter: blur(16px);
+  opacity: 0.45;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ripples i,
+  .lang-chip > span {
+    animation: none !important;
+  }
+}
 

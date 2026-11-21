@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { usePersistent } from "@/lib/usePersistent";
 
 /** The backdrop: five panes of soft light, split by white seams. */
@@ -19,24 +19,57 @@ export function Flames() {
 /** The counter hardware: 7" DSI touch display. */
 export const DEVICE = { width: 1024, height: 600 } as const;
 
+/** Default ON so desktop always opens inside the 1024×600 counter mockup. */
 export function useDevicePreview() {
-  return usePersistent("tp.devicePreview", false);
+  return usePersistent("ta.devicePreview", true);
+}
+
+function useFitScale(enabled: boolean) {
+  const [scale, setScale] = useState(1);
+
+  useEffect(() => {
+    if (!enabled) return;
+    const fit = () => {
+      const chromeX = 56; // bezel + page padding
+      const chromeY = 100; // label + bezel + stand
+      const availW = window.innerWidth - chromeX;
+      const availH = window.innerHeight - chromeY;
+      setScale(Math.min(1, availW / DEVICE.width, availH / DEVICE.height));
+    };
+    fit();
+    window.addEventListener("resize", fit);
+    return () => window.removeEventListener("resize", fit);
+  }, [enabled]);
+
+  return scale;
 }
 
 /**
- * Holds every app screen, over the prism "flames" backdrop. On the real device the app simply
- * fills the screen. On a laptop, "7-inch preview" (menu, or `?device=1`) locks it to an exact
- * 1024×600 box so the layout you design is the layout the counter shows.
+ * Holds every app screen, over the prism "flames" backdrop.
+ * On a laptop, the app sits inside a 1024×600 counter-device mockup by default
+ * (`?device=0` or the Display toggle exits it). On the real panel it fills the glass.
  */
 export function DeviceFrame({ children }: { children: React.ReactNode }) {
   const [preview, setPreview] = useDevicePreview();
+  const [nativePanel, setNativePanel] = useState(false);
+  const scale = useFitScale(preview && !nativePanel);
 
   useEffect(() => {
     const q = new URLSearchParams(window.location.search).get("device");
     if (q !== null) setPreview(q !== "0");
   }, [setPreview]);
 
-  if (!preview) {
+  useEffect(() => {
+    const check = () => {
+      // Real 7″ panel (or anything that can't fit the bezel) → fill the screen.
+      setNativePanel(window.innerWidth <= DEVICE.width + 48 && window.innerHeight <= DEVICE.height + 48);
+    };
+    check();
+    window.addEventListener("resize", check);
+    return () => window.removeEventListener("resize", check);
+  }, []);
+
+  if (!preview || nativePanel) {
     return (
       <div className="app-bg relative flex min-h-dvh w-full flex-col md:h-dvh md:overflow-hidden">
         <Flames />
@@ -46,22 +79,36 @@ export function DeviceFrame({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <div className="flex min-h-dvh w-full flex-col items-center justify-center gap-4 overflow-auto bg-[#dde2ec] p-6">
-      <p className="text-xs text-muted">
-        7″ counter display · {DEVICE.width} × {DEVICE.height} · touch
-        <button onClick={() => setPreview(false)} className="ml-3 font-medium text-accent hover:underline">
+    <div className="device-desk flex min-h-dvh w-full flex-col items-center justify-center gap-5 overflow-auto px-4 py-6">
+      <p className="text-xs tracking-wide text-[#5a6478]">
+        Counter display · {DEVICE.width} × {DEVICE.height}
+        <button
+          type="button"
+          onClick={() => setPreview(false)}
+          className="ml-3 font-medium text-accent hover:underline"
+        >
           Exit preview
         </button>
       </p>
-      {/* bezel; translateZ makes `fixed` sheets position inside the screen, like on the device */}
-      <div className="rounded-[34px] bg-[#f7f8fb] p-3.5 shadow-[0_40px_90px_-30px_rgba(30,40,90,.45),0_0_0_1px_rgba(18,24,48,.08)]">
-        <div
-          className="app-bg relative flex shrink-0 flex-col overflow-hidden rounded-[20px] [transform:translateZ(0)]"
-          style={{ width: DEVICE.width, height: DEVICE.height }}
-        >
-          <Flames />
-          {children}
+
+      <div
+        className="origin-center"
+        style={{ transform: scale < 1 ? `scale(${scale})` : undefined }}
+      >
+        {/* External device shell */}
+        <div className="device-shell">
+          <div className="device-speaker" aria-hidden />
+          <div
+            className="app-bg relative flex shrink-0 flex-col overflow-hidden rounded-[14px] [transform:translateZ(0)]"
+            style={{ width: DEVICE.width, height: DEVICE.height }}
+          >
+            <Flames />
+            {children}
+          </div>
+          <div className="device-home" aria-hidden />
         </div>
+        <div className="device-stand" aria-hidden />
+        <div className="device-base" aria-hidden />
       </div>
     </div>
   );

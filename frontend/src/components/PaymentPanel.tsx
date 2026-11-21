@@ -25,13 +25,13 @@ export function PaymentPanel({
 
   return (
     <div className="fade-up flex w-full max-w-[500px] flex-col items-center">
-      <div className="flex w-full items-stretch gap-6 rounded-[24px] bg-surface p-4 shadow-[0_0_0_1px_var(--line),0_24px_48px_-30px_rgba(91,79,224,.45)]">
+      <div className="flex w-full items-stretch gap-6 rounded-[24px] bg-surface p-4 shadow-[0_0_0_1px_var(--line),0_24px_48px_-30px_rgba(91,124,240,.45)]">
         <div className="grid shrink-0 place-items-center rounded-2xl bg-white p-2 shadow-[inset_0_0_0_1px_var(--line)]">
           {p.qr ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={p.qr} alt="UPI payment QR code" className="size-[188px]" />
           ) : (
-            <QRCodeSVG value={p.url} size={188} level="M" fgColor="#14151A" aria-label="UPI payment QR code" />
+            <QRCodeSVG value={p.url} size={188} level="M" fgColor="#0b1d3a" aria-label="UPI payment QR code" />
           )}
         </div>
 

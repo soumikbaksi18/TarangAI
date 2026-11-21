@@ -37,12 +37,12 @@ export function Sheet({
       <button
         aria-label="Close"
         onClick={onClose}
-        className="sheet-backdrop absolute inset-0 cursor-default bg-[#14151a]/25"
+        className="sheet-backdrop absolute inset-0 cursor-default bg-[#0b1d3a]/25"
       />
       <div
         className={`relative flex max-h-full flex-col bg-surface shadow-pop ${
           side === "right"
-            ? "sheet-left ml-auto h-full shadow-[-24px_0_60px_-30px_rgba(20,21,26,.35)]"
+            ? "sheet-left ml-auto h-full shadow-[-24px_0_60px_-30px_rgba(11,29,58,.35)]"
             : "sheet-up m-auto max-h-[calc(100%-32px)] rounded-3xl"
         }`}
         style={{ width: `min(${width}px, calc(100% - ${side === "right" ? 0 : 32}px))` }}

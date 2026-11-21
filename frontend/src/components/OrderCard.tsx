@@ -33,7 +33,7 @@ const SHELF: Record<string, { icon: LucideIcon; tile: string }> = {
   Dairy: { icon: Milk, tile: "bg-[#EAF2FF] text-[#2F64C8]" },
   Snacks: { icon: Cookie, tile: "bg-[#FFF3E3] text-[#A65E0B]" },
   Beverages: { icon: CupSoda, tile: "bg-[#E9F6FB] text-[#1D7896]" },
-  Chocolates: { icon: Candy, tile: "bg-[#F1EFFF] text-[#4B45D6]" },
+  Chocolates: { icon: Candy, tile: "bg-[#eef2fe] text-[#4a63d8]" },
   Household: { icon: SprayCan, tile: "bg-[#F2F3F7] text-[#5E6270]" },
   Spices: { icon: Flame, tile: "bg-[#FDECEA] text-[#C23A2B]" },
 };
@@ -91,7 +91,7 @@ export function OrderCard({
   return (
     <section
       aria-label={packing ? "Packing list" : "Your order"}
-      className={`flex min-h-0 flex-col rounded-[20px] bg-surface shadow-[0_0_0_1px_var(--line),0_24px_48px_-32px_rgba(20,21,26,.25)] ${className}`}
+      className={`flex min-h-0 flex-col rounded-[20px] bg-surface shadow-[0_0_0_1px_var(--line),0_24px_48px_-32px_rgba(11,29,58,.25)] ${className}`}
     >
       <header className="flex shrink-0 items-baseline justify-between gap-3 px-5 pb-1 pt-4">
         <h2 className="text-base font-semibold leading-6 text-ink">
@@ -106,7 +106,7 @@ export function OrderCard({
       <div className="scroll-thin min-h-0 flex-1 overflow-y-auto">
         {items.length === 0 && session.unavailable.length === 0 ? (
           <div className="flex h-full flex-col items-center justify-center gap-1 text-center">
-            <span className="mb-1.5 grid size-10 place-items-center rounded-xl bg-[#F1EFFF] text-accent">
+            <span className="mb-1.5 grid size-10 place-items-center rounded-xl bg-[#eef2fe] text-accent">
               <ShoppingBag className="size-5" aria-hidden />
             </span>
             <span className="text-sm font-semibold leading-5 text-ink">Nothing yet</span>
@@ -132,7 +132,7 @@ export function OrderCard({
                         </p>
                         <p className="mt-0.5 flex items-center gap-1.5 text-xs leading-[18px] text-muted">
                           {isNew && (
-                            <span className="fade-up inline-flex h-[18px] shrink-0 items-center rounded-full bg-accent-soft px-1.5 text-[10px] font-semibold text-[#4B45D6]">
+                            <span className="fade-up inline-flex h-[18px] shrink-0 items-center rounded-full bg-accent-soft px-1.5 text-[10px] font-semibold text-[#4a63d8]">
                               Just added
                             </span>
                           )}

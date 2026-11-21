@@ -43,9 +43,10 @@ The merchant profile and inventory live in SQLite (`backend/data/tarang.db`, see
 
 Screens:
 
-- **`/` Counter**: the customer-facing screen with the orb, push-to-talk, live basket and payment QR. In "One screen" mode the shopkeeper's panel and announcements are on this screen too.
-- **`/merchant` Shopkeeper**: the order in the shopkeeper's language, with pack and out-of-stock buttons, "Request payment" and talk-back. Switch the counter to "Two screens" and open this on another device.
-- **`/inventory`**: the catalogue in any language.
+- **`/` Marketing**: Halden-style bowl-glow landing. "Get a demo" opens the counter.
+- **`/app` Counter**: the customer-facing screen with the orb, push-to-talk, live basket and payment QR (defaults to a 1024×600 device mockup on desktop). In "One screen" mode the shopkeeper's panel and announcements are on this screen too.
+- **`/app/merchant` Shopkeeper**: pack / out-of-stock, "Request payment", and talk-back. Switch the counter to "Two screens" and open this on another device.
+- **`/app/inventory`**: the catalogue in any language.
 - **`/shop`**: the merchant app (onboarding and inventory management, see above).
 - **`/pay/{id}`**: the page the customer's phone opens from the QR (and Cashfree's return URL).
 

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import {
   Geist_Mono,
   Hanken_Grotesk,
+  Inter_Tight,
   Noto_Sans_Bengali,
   Noto_Sans_Devanagari,
   Noto_Sans_Gujarati,
@@ -15,6 +16,7 @@ import {
 import "./globals.css";
 
 const hanken = Hanken_Grotesk({ variable: "--font-hanken", subsets: ["latin"], weight: ["400", "500", "600", "700"] });
+const interTight = Inter_Tight({ variable: "--font-inter-tight", subsets: ["latin"], weight: ["400", "500", "600"] });
 const mono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
 
 // Every script a customer might read on the counter. Not preloaded: the browser only fetches the ones a screen uses.
@@ -38,7 +40,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
-      className={`${hanken.variable} ${mono.variable} ${scripts.map((s) => s.variable).join(" ")} h-full antialiased`}
+      className={`${hanken.variable} ${interTight.variable} ${mono.variable} ${scripts.map((s) => s.variable).join(" ")} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">{children}</body>
     </html>

@@ -5,7 +5,7 @@
 
 /** Main action: ink pill (Nexa's active tab / Prism's "Start free"). Add height + padding. */
 export const btnPrimary =
-  "press inline-flex items-center justify-center gap-2 rounded-full bg-ink font-semibold text-white shadow-[0_10px_24px_-12px_rgba(20,21,26,.5)] disabled:opacity-50";
+  "press inline-flex items-center justify-center gap-2 rounded-full bg-ink font-semibold text-white shadow-[0_10px_24px_-12px_rgba(11,29,58,.5)] disabled:opacity-50";
 
 /** Secondary action: white pill with a hairline border. */
 export const btnSecondary =

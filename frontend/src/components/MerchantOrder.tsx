@@ -36,7 +36,7 @@ export function MerchantOrder({
   return (
     <section
       aria-label="Order to pack"
-      className={`flex min-h-0 flex-col rounded-[20px] bg-surface shadow-[0_0_0_1px_var(--line),0_24px_48px_-32px_rgba(20,21,26,.25)] ${className}`}
+      className={`flex min-h-0 flex-col rounded-[20px] bg-surface shadow-[0_0_0_1px_var(--line),0_24px_48px_-32px_rgba(11,29,58,.25)] ${className}`}
     >
       <header className="shrink-0 px-5 pb-2 pt-4">
         <div className="flex items-baseline justify-between gap-3">

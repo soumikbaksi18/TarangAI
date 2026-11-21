@@ -130,7 +130,7 @@ export default function ShopProfilePage() {
       <section className="mt-3 overflow-hidden rounded-[28px] bg-surface shadow-card">
         {[
           { href: "/", icon: Mic, label: "Open the counter", sub: "The customer screen" },
-          { href: "/merchant", icon: Monitor, label: "Shopkeeper screen", sub: "Pack orders and collect payment" },
+          { href: "/app/merchant", icon: Monitor, label: "Shopkeeper screen", sub: "Pack orders and collect payment" },
         ].map(({ href, icon: Icon, label, sub }) => (
           <Link key={href} href={href} className="flex items-center gap-3 border-b border-line px-4 py-3 last:border-0 active:bg-surface-2">
             <Icon className="size-5 text-accent" />

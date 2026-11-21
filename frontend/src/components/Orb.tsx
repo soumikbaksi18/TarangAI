@@ -249,7 +249,7 @@ export function Orb({ state, level = 0, size = 220 }: { state: OrbState; level?:
     >
       <canvas ref={canvasRef} className="block size-full rounded-full" />
       {noGL && (
-        <div className="orb absolute inset-0" data-state={state} style={{ "--level": level, "--orb-size": `${size}px` } as CSSProperties}>
+        <div className="orb absolute inset-0" data-state={state} style={{ position: "absolute", "--level": level, "--orb-size": `${size}px` } as CSSProperties}>
           <span className="orb-swirl" />
           <span className="orb-core" />
         </div>

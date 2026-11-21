@@ -9,6 +9,7 @@ import wave
 
 import httpx
 
+from app.core import http
 from app.core.config import get_settings
 
 log = logging.getLogger(__name__)
@@ -52,7 +53,7 @@ async def transcribe(
     s = get_settings()
     data = {"model": s.sarvam_stt_model, "language_code": language_code or "unknown", "mode": mode}
     files = {"file": (filename, audio, content_type)}
-    async with httpx.AsyncClient(timeout=45) as client:
+    async with http.pooled() as client:
         body = await _post(client, "/speech-to-text", data=data, files=files)
     return (body.get("transcript") or "").strip(), body.get("language_code")
 
@@ -66,7 +67,7 @@ async def translate(text: str, source: str | None, target: str) -> str:
     s = get_settings()
     chunks = _chunk(text, 900)  # mayura caps input at 1000 chars
     out = []
-    async with httpx.AsyncClient(timeout=30) as client:
+    async with http.pooled() as client:
         for chunk in chunks:
             # sarvam-translate gives the most natural native text but needs a known source;
             # mayura can auto-detect the source language.
@@ -98,7 +99,7 @@ async def translate_detect(text: str, target: str = "en-IN") -> tuple[str, str |
         return text, None
     payload = {"input": text[:1000], "source_language_code": "auto", "target_language_code": target,
                "model": "mayura:v1", "mode": "formal"}
-    async with httpx.AsyncClient(timeout=30) as client:
+    async with http.pooled() as client:
         body = await _post(client, "/translate", json=payload)
     return (body.get("translated_text") or text).strip(), body.get("source_language_code")
 
@@ -106,7 +107,7 @@ async def translate_detect(text: str, target: str = "en-IN") -> tuple[str, str |
 async def detect_language(text: str) -> str | None:
     if not enabled() or not text.strip():
         return None
-    async with httpx.AsyncClient(timeout=15) as client:
+    async with http.pooled() as client:
         body = await _post(client, "/text-lid", json={"input": text[:1000]})
     return body.get("language_code")
 
@@ -123,7 +124,7 @@ async def vision(prompt: str, image: bytes, mime: str = "image/jpeg", system: st
         {"type": "image_url", "image_url": {"url": data_url}},
     ]})
     payload = {"model": s.sarvam_vision_model, "messages": messages, "temperature": 0.1, "max_tokens": 900}
-    async with httpx.AsyncClient(timeout=45) as client:
+    async with http.pooled() as client:
         body = await _post(client, "/v2/chat/completions", json=payload)
     choices = body.get("choices") or []
     content = (choices[0].get("message") or {}).get("content") if choices else None
@@ -156,6 +157,34 @@ async def speak(text: str, lang: str) -> bytes | None:
         return await _speak_one(text, lang)
 
 
+async def open_speech_stream(text: str, lang: str) -> httpx.Response | None:
+    """Start Sarvam's streaming TTS and return the open response (MP3 chunks arrive as they are made).
+
+    The caller must read it with aiter_bytes() and then aclose() it. Returns None when TTS is unavailable.
+    """
+    text = (text or "").strip()
+    if not text or not enabled() or lang not in TTS_LANGS:
+        return None
+    s = get_settings()
+    payload = {
+        "text": text[:3400],
+        "language_code": lang,
+        "speaker": s.sarvam_tts_speaker,
+        "model": s.sarvam_tts_model,
+        "pace": s.sarvam_tts_pace,
+        "output_audio_codec": "mp3",
+        "output_audio_bitrate": "64k",  # speech: small chunks reach the browser sooner
+    }
+    c = http.client()
+    req = c.build_request("POST", _url("/text-to-speech/stream"), headers=_headers(), json=payload)
+    res = await c.send(req, stream=True)
+    if res.status_code >= 400:
+        body = await res.aread()
+        await res.aclose()
+        raise SarvamError(f"/text-to-speech/stream -> {res.status_code}: {body[:300]!r}")
+    return res
+
+
 def _join_wavs(clips: list[bytes]) -> bytes:
     if len(clips) == 1:
         return clips[0]
@@ -181,7 +210,7 @@ async def _speak_one(text: str, lang: str) -> bytes | None:
         "model": s.sarvam_tts_model,
         "pace": s.sarvam_tts_pace,
     }
-    async with httpx.AsyncClient(timeout=45) as client:
+    async with http.pooled() as client:
         try:
             body = await _post(client, "/text-to-speech", json=payload)
         except SarvamError as exc:

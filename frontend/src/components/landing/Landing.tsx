@@ -37,6 +37,46 @@ const MERCHANT = [
   { title: "Exact totals, every time", body: "No mental maths at rush hour. Every line and the total are on screen before payment." },
 ];
 
+/** The two platforms Tarang runs on, and exactly what each one does in the product. */
+const PARTNERS = [
+  {
+    key: "sarvam",
+    logo: "/brands/sarvam.svg",
+    name: "Sarvam AI",
+    href: "https://www.sarvam.ai",
+    role: "Voice, language and AI",
+    body: "Every word Tarang hears, understands, translates and speaks runs on Sarvam's models, built for Indian languages.",
+    stat: "11",
+    statLabel: "languages heard and spoken",
+    uses: [
+      ["Saaras", "speech-to-text"],
+      ["Sarvam-105B", "the agent's brain"],
+      ["Sarvam Translate", "both sides of the counter"],
+      ["Mayura", "language detection"],
+      ["Bulbul", "natural voice replies"],
+      ["Vision", "reads product packs"],
+    ],
+  },
+  {
+    key: "cashfree",
+    logo: "/brands/cashfree.svg",
+    name: "Cashfree Payments",
+    href: "https://www.cashfree.com",
+    role: "UPI payments",
+    body: "Every sale becomes a Cashfree order for the exact total, collected on UPI and settled straight to the shop.",
+    stat: "₹0",
+    statLabel: "held by Tarang, money goes to the shop",
+    uses: [
+      ["Terminals", "shop onboarding"],
+      ["Orders", "exact basket total"],
+      ["Dynamic UPI QR", "scan with any UPI app"],
+      ["Payment links", "tap to pay"],
+      ["Webhooks", "signed, instant confirmation"],
+      ["Payment status", "the counter turns green when paid"],
+    ],
+  },
+] as const;
+
 const TRUST = [
   { title: "Money goes to your UPI", body: "Payments are collected through Cashfree and settle to the shop, not to us." },
   { title: "No customer accounts", body: "Customers never sign up or share a phone number to buy." },
@@ -763,6 +803,45 @@ export function Landing() {
                 </li>
               ))}
             </ol>
+          </section>
+
+          <section className="sec" id="powered">
+            <p className="eyebrow reveal">Powered by</p>
+            <h2 className="reveal">India&apos;s voice AI and India&apos;s payment rails, at one counter</h2>
+            <div className="partners">
+              {PARTNERS.map((p, i) => (
+                <a
+                  key={p.key}
+                  href={p.href}
+                  target="_blank"
+                  rel="noreferrer"
+                  className={`partner ${p.key} reveal`}
+                  style={{ transitionDelay: `${i * 90}ms` }}
+                >
+                  <span className="pt-head">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={p.logo} alt={p.name} className="pt-logo" />
+                    <span className="pt-role">{p.role}</span>
+                  </span>
+                  <p className="pt-body">{p.body}</p>
+                  <ul className="pt-uses">
+                    {p.uses.map(([what, why]) => (
+                      <li key={what}>
+                        <strong>{what}</strong>
+                        <span>{why}</span>
+                      </li>
+                    ))}
+                  </ul>
+                  <span className="pt-stat">
+                    <b>{p.stat}</b>
+                    <span>{p.statLabel}</span>
+                    <svg viewBox="0 0 16 16" className="pt-go" aria-hidden>
+                      <path d="M5 11 11 5M6 5h5v5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+                    </svg>
+                  </span>
+                </a>
+              ))}
+            </div>
           </section>
 
           <section className="sec" id="languages">

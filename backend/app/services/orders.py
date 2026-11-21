@@ -6,7 +6,7 @@ import time
 
 from app.core.config import get_settings
 from app.core.languages import LANGUAGES
-from app.services import cashfree, catalog, sarvam, shelf
+from app.services import cashfree, catalog, sarvam, shelf, speech
 from app.services.store import CartLine, Message, Payment, Session
 
 log = logging.getLogger(__name__)
@@ -88,8 +88,8 @@ def mark_unavailable(session: Session, name_en: str, name_said: str = "", sku: s
 
 # ---------------------------------------------------------------- speaking
 
-async def _render(text_en: str, lang: str, suffix: str = "") -> tuple[str, bytes | None]:
-    """Translate English into `lang` (+ an already-localised suffix) and synthesise speech."""
+async def _render(text_en: str, lang: str, suffix: str = "") -> str:
+    """Translate English into `lang` (+ an already-localised suffix). Speech starts in announce()."""
     try:
         text = await sarvam.translate(text_en, "en-IN", lang) if lang != "en-IN" else text_en
     except Exception as exc:
@@ -97,12 +97,7 @@ async def _render(text_en: str, lang: str, suffix: str = "") -> tuple[str, bytes
         text = text_en
     if suffix:
         text = f"{text} {suffix}".strip()
-    try:
-        audio = await sarvam.speak(text, lang)
-    except Exception as exc:
-        log.warning("tts failed (%s): %s", lang, exc)
-        audio = None
-    return text, audio
+    return text
 
 
 async def announce(
@@ -120,16 +115,15 @@ async def announce(
     if to in ("merchant", "both"):
         targets.append(("merchant", session.merchant_lang))
     results = await asyncio.gather(*(_render(text_en, lang, suffix.get(who, "")) for who, lang in targets))
-    translations, audio = {}, {}
-    for (_, lang), (text, wav) in zip(targets, results):
-        translations[lang] = text
-        if wav:
-            audio[lang] = wav
+    translations = {lang: text for (_, lang), text in zip(targets, results)}
     primary_lang = targets[0][1]
-    return session.add_message(
+    msg = session.add_message(
         role="agent", to=to, lang=primary_lang, text=translations[primary_lang], text_en=text_en,
-        translations=translations, audio=audio, kind=kind,
+        translations=translations, kind=kind,
     )
+    for lang, text in translations.items():
+        speech.start(msg, lang, text)  # streams to whoever plays it first
+    return msg
 
 
 def _order_list_in(session: Session, lang: str) -> str:
@@ -206,30 +200,36 @@ async def merchant_update_item(session: Session, sku: str, status: str | None, q
 
 async def merchant_say(session: Session, text: str, lang: str, text_en: str | None = None) -> Message:
     """Relay the shopkeeper's words to the customer in the customer's language."""
-    if text_en is None:
+    async def english() -> str:
+        if text_en is not None:
+            return text_en
         try:
-            text_en = await sarvam.translate(text, lang, "en-IN") if lang != "en-IN" else text
+            return await sarvam.translate(text, lang, "en-IN") if lang != "en-IN" else text
         except Exception:
-            text_en = text
-    try:
-        to_customer = await sarvam.translate(text, lang, session.lang) if session.lang != lang else text
-    except Exception:
-        to_customer = text_en
-    try:
-        audio = await sarvam.speak(to_customer, session.lang)
-    except Exception as exc:
-        log.warning("tts failed: %s", exc)
-        audio = None
+            return text
+
+    async def for_customer() -> str | None:
+        try:
+            return await sarvam.translate(text, lang, session.lang) if session.lang != lang else text
+        except Exception:
+            return None
+
+    # both translations at once (they used to run one after the other)
+    text_en, to_customer = await asyncio.gather(english(), for_customer())
+    to_customer = to_customer or text_en
     session.history.append({"role": "user", "content": f"[The shopkeeper told the customer: \"{text_en}\"]"})
-    return session.add_message(
+    msg = session.add_message(
         role="merchant", to="customer", lang=lang, text=text, text_en=text_en,
-        translations={session.lang: to_customer}, audio={session.lang: audio} if audio else {},
+        translations={session.lang: to_customer},
     )
+    speech.start(msg, session.lang, to_customer)
+    return msg
 
 
 # ---------------------------------------------------------------- payment
 
-async def checkout(session: Session) -> dict:
+async def checkout(session: Session, announce_customer: bool = True) -> dict:
+    """Create the Cashfree UPI QR for the bill. announce_customer=False when the agent's own reply already told them."""
     s = get_settings()
     if session.stage in ("payment", "paid") and session.payment:
         return {"ok": True, "payment": session.payment.to_dict()}
@@ -262,10 +262,11 @@ async def checkout(session: Session) -> dict:
     session.stage = "payment"
     session.touch()
     total = catalog.fmt_number(amount)
-    await asyncio.gather(
-        announce(session, f"Your total is ₹{total}. Please scan the QR code on the screen to pay.", to="customer"),
-        announce(session, f"Payment request of ₹{total} sent to the customer.", to="merchant"),
-    )
+    notices = [announce(session, f"Payment request of ₹{total} sent to the customer.", to="merchant")]
+    if announce_customer:
+        notices.append(announce(session, f"Your total is ₹{total}. Please scan the QR code on the screen to pay.",
+                                to="customer"))
+    await asyncio.gather(*notices)
     return {"ok": True, "payment": session.payment.to_dict()}
 
 

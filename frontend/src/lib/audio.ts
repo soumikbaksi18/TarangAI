@@ -9,7 +9,9 @@ const TARGET_RATE = 16000;
 export interface RecorderOptions {
   onLevel?: (level: number) => void; // 0..1
   onAutoStop?: () => void; // fired after the speaker pauses
+  onNoSpeech?: () => void; // fired if nobody starts speaking within noSpeechMs
   silenceMs?: number;
+  noSpeechMs?: number;
   maxMs?: number;
 }
 
@@ -20,6 +22,8 @@ export class Recorder {
   private chunks: Blob[] = [];
   private raf = 0;
   private timer?: ReturnType<typeof setTimeout>;
+  /** True once the customer has started talking in this recording. */
+  heardSpeech = false;
 
   constructor(private opts: RecorderOptions = {}) {}
 
@@ -41,7 +45,7 @@ export class Recorder {
     const buf = new Float32Array(analyser.fftSize);
     const silenceMs = this.opts.silenceMs ?? 1500;
     const startedAt = performance.now();
-    let heardSpeech = false;
+    this.heardSpeech = false;
     let lastLoud = performance.now();
     const tick = () => {
       analyser.getFloatTimeDomainData(buf);
@@ -53,10 +57,14 @@ export class Recorder {
       const now = performance.now();
       if (level > 0.09) {
         lastLoud = now;
-        if (now - startedAt > 250) heardSpeech = true;
+        if (now - startedAt > 250) this.heardSpeech = true;
       }
-      if (heardSpeech && now - lastLoud > silenceMs) {
+      if (this.heardSpeech && now - lastLoud > silenceMs) {
         this.opts.onAutoStop?.();
+        return;
+      }
+      if (!this.heardSpeech && this.opts.noSpeechMs && now - startedAt > this.opts.noSpeechMs) {
+        this.opts.onNoSpeech?.();
         return;
       }
       this.raf = requestAnimationFrame(tick);

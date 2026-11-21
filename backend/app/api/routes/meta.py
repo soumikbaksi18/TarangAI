@@ -17,7 +17,8 @@ def status() -> dict:
                  "onboarded": merchant.onboarded()},
         "integrations": {
             "sarvam": s.sarvam_enabled,
-            "deepseek": s.deepseek_enabled,
+            "llm": s.sarvam_enabled,
+            "llm_model": s.sarvam_llm_model,
             "cashfree": s.cashfree_enabled,
             "cashfree_env": s.cashfree_env,
             "cashfree_terminal": cashfree.terminal_status(),

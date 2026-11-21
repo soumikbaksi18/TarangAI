@@ -4,11 +4,12 @@ import asyncio
 import json
 import logging
 import re
+import time
 from collections.abc import AsyncIterator
 
 from app.core.languages import LANGUAGES, language_name
-from app.services import catalog, llm, merchant, orders, sarvam
-from app.services.store import Session
+from app.services import catalog, llm, merchant, orders, sarvam, speech
+from app.services.store import Session, spawn
 
 log = logging.getLogger(__name__)
 
@@ -48,8 +49,9 @@ TOOLS = [
             "reason": {"type": "string", "enum": ["not_sold", "out_of_stock"]}},
             "required": ["item_name_english", "reason"]}}},
     {"type": "function", "function": {
-        "name": "send_to_shopkeeper",
-        "description": "The customer has finished choosing. Send the basket to the shopkeeper (in the shopkeeper's language) to pack and bill.",
+        "name": "checkout",
+        "description": "The customer is done shopping, or asks for the bill, a payment QR code or a payment link. "
+                       "Sends the order to the shopkeeper to pack and creates the UPI payment QR for the total on screen.",
         "parameters": {"type": "object", "properties": {}}}},
 ]
 
@@ -58,7 +60,8 @@ def _system_prompt(session: Session) -> str:
     stage_note = {
         "shopping": "The customer is choosing items.",
         "merchant": "The list has been sent to the shopkeeper, who is packing it. The customer may still add or change items; changes show up for the shopkeeper.",
-        "payment": "The bill is created and a payment QR is on screen. The basket can no longer change. Help the customer pay.",
+        "payment": "The bill is created and the payment QR is on screen. The basket can no longer change. "
+                   "If they ask for the QR or payment link again, tell them to scan the QR on the screen with any UPI app.",
         "paid": "The customer has paid. Thank them.",
     }.get(session.stage, "")
     return f"""You are TarangAI, the voice assistant behind the counter of {merchant.shop_name()}, a kirana (grocery) shop in {merchant.shop_city()}, India.
@@ -72,9 +75,9 @@ Rules:
 - Quantities are in the item's unit. Convert: "500 grams" of a per-kg item = 0.5, "half kilo" = 0.5, "quarter kilo" = 0.25. Bananas and eggs are per dozen. If no quantity is said, use 1.
 - Handle several items in one message; call several tools at once.
 - If something is not in the catalogue, or is OUT OF STOCK, call mark_unavailable and politely say it is not available; suggest a close alternative from the catalogue if there is one. Never invent items or prices.
-- When the customer says they are done ("that's all", "bas", "nothing else", "bill please", "pack it"), call send_to_shopkeeper, then tell them their total and that the shopkeeper is packing it.
+- When the customer says they are done ("that's all", "bas", "nothing else", "bill please", "pack it") or asks to pay, for the QR code or for a payment link, call checkout. Then tell them their total and that the payment QR is on the screen to scan with any UPI app. Never say you cannot give a QR or payment link.
 - Answer price questions from the catalogue.
-- Your reply is translated into {language_name(session.customer_lang)} and spoken aloud. Write short, warm, simple English: at most 2 short sentences, no lists, no markdown, no emojis, no SKUs. Write amounts like ₹80. Say what changed and ask if they need anything else.
+- Your reply is spoken aloud to the customer. Write it in {language_name(session.customer_lang)}, in that language's own script (the language the customer is speaking now), never in another language. Keep it short, warm and simple: at most 2 short sentences, no lists, no markdown, no emojis, no SKUs. Write amounts like ₹80. Say what changed and ask if they need anything else.
 
 Current stage: {stage_note}
 
@@ -103,10 +106,14 @@ async def _run_tool(session: Session, name: str, args: dict) -> dict:
                 session, str(args.get("item_name_english", "")), str(args.get("item_name_as_said", "")),
                 str(args.get("sku", "") or ""), str(args.get("reason", "not_sold")),
             )
-        if name == "send_to_shopkeeper":
+        if name == "checkout":
+            if session.stage in ("payment", "paid") and session.payment:
+                return {"ok": True, "already_created": True, "total": session.payment.amount,
+                        "note": "The payment QR is already on screen." if session.stage == "payment" else "Already paid."}
             if not session.billable_lines():
                 return {"ok": False, "error": "The basket is empty; ask what they want first."}
-            return {"ok": True, "will_send": True, "total": session.total}
+            # The order is sent and the Cashfree QR created right after the reply (see customer_turn).
+            return {"ok": True, "will_checkout": True, "total": session.total}
     except (TypeError, ValueError) as exc:
         return {"ok": False, "error": f"Bad arguments: {exc}"}
     return {"ok": False, "error": f"Unknown tool {name}"}
@@ -149,7 +156,7 @@ _NUMBER_WORDS = {
     "nine": 9, "ten": 10, "eleven": 11, "twelve": 12, "half": 0.5, "quarter": 0.25, "ek": 1, "do": 2, "teen": 3,
     "char": 4, "paanch": 5, "aadha": 0.5, "adha": 0.5,
 }
-_DONE = re.compile(r"\b(that'?s all|that is all|done|finish|nothing else|no more|bas|bill|checkout|pack it)\b", re.I)
+_DONE = re.compile(r"\b(that'?s all|that is all|done|finish|nothing else|no more|bas|bill|checkout|pack it|pay|payment|qr|upi|link)\b", re.I)
 _REMOVE = re.compile(r"\b(remove|cancel|don'?t want|do not want|no need|delete|hatao)\b", re.I)
 _UNIT_WORDS = re.compile(r"\b(kgs?|kilos?|kilograms?|grams?|gms?|g|litres?|liters?|l|packets?|packs?|pieces?|pcs?|bottles?|dozens?|bunch(es)?|of|please|give|me|i|want|need|and|also|some|the|add)\b", re.I)
 
@@ -174,8 +181,8 @@ def _parse_chunk(chunk: str) -> tuple[float | None, bool, str]:
 async def _rule_agent(session: Session, text_en: str, native: str) -> AsyncIterator[dict]:
     text = text_en or native
     if _DONE.search(text) and session.billable_lines():
-        yield {"type": "tool", "name": "send_to_shopkeeper", "args": {}, "result": {"ok": True, "will_send": True}}
-        yield {"type": "reply", "text": f"Your total is ₹{catalog.fmt_number(session.total)}. I'm sending your list to the shopkeeper now."}
+        yield {"type": "tool", "name": "checkout", "args": {}, "result": {"ok": True, "will_checkout": True}}
+        yield {"type": "reply", "text": f"Your total is ₹{catalog.fmt_number(session.total)}. Please scan the QR code on the screen to pay."}
         return
     removing = bool(_REMOVE.search(text))
     added, missing, removed = [], [], []
@@ -222,12 +229,75 @@ async def _rule_agent(session: Session, text_en: str, native: str) -> AsyncItera
     yield {"type": "reply", "text": " ".join(parts)}
 
 
+# ---------------------------------------------------------------- reply language
+
+_INDIC = re.compile(r"[ऀ-෿]")  # Devanagari … Malayalam/Sinhala: every Indian script we speak
+_LATIN = re.compile(r"[A-Za-z]")
+
+
+def _looks_english(text: str) -> bool:
+    indic, latin = len(_INDIC.findall(text)), len(_LATIN.findall(text))
+    return indic <= 0.2 * (indic + latin)
+
+
+# Unicode block per language, to tell instantly (no API call) whether a reply is already in the right script
+_SCRIPT = {
+    "hi-IN": (0x0900, 0x097F), "mr-IN": (0x0900, 0x097F), "bn-IN": (0x0980, 0x09FF), "pa-IN": (0x0A00, 0x0A7F),
+    "gu-IN": (0x0A80, 0x0AFF), "od-IN": (0x0B00, 0x0B7F), "ta-IN": (0x0B80, 0x0BFF), "te-IN": (0x0C00, 0x0C7F),
+    "kn-IN": (0x0C80, 0x0CFF), "ml-IN": (0x0D00, 0x0D7F),
+}
+
+
+def _in_script(text: str, lang: str) -> bool:
+    lo_hi = _SCRIPT.get(lang)
+    if not lo_hi:
+        return False
+    indic = [ch for ch in text if 0x0900 <= ord(ch) <= 0x0DFF]
+    if not indic or len(indic) < len(_LATIN.findall(text)):
+        return False
+    return sum(lo_hi[0] <= ord(ch) <= lo_hi[1] for ch in indic) / len(indic) > 0.85
+
+
+async def _localise_reply(text: str, target: str) -> tuple[str, str]:
+    """The agent's reply → (what the customer hears in `target`, an English copy for the records).
+
+    The model is asked to answer in the customer's language but may still answer in English
+    (or the rule-based agent did), so check which language it is in before translating.
+    """
+    if _in_script(text, target):
+        # Already in the customer's language: speak it now; the English copy is filled in afterwards
+        return text, ""
+    try:
+        if _looks_english(text):
+            return (await sarvam.translate(text, "en-IN", target) if target != "en-IN" else text), text
+        english, source = await sarvam.translate_detect(text, "en-IN")
+        source = source if source in LANGUAGES else None
+        if target == "en-IN":
+            return english, english
+        if source == target or source is None:
+            return text, english
+        # Answered in a different Indian language than the customer is speaking
+        return await sarvam.translate(text, source, target), english
+    except Exception as exc:
+        log.warning("reply translation failed: %s", exc)
+        return text, text
+
+
 # ---------------------------------------------------------------- the turn
 
-def _update_language(session: Session, detected: str | None) -> None:
+def _update_language(session: Session, detected: str | None, said: str = "") -> None:
+    """Reply in whatever language the customer used last.
+
+    Language-ID on one or two words in Latin letters ("OK", "Maggi", "bas") is unreliable, so
+    those don't switch the conversation. Native script ("ಟೊಮ್ಯಾಟೊ ಕೊಡಿ"), a romanised sentence
+    ("ek aam bhi dena") or a full English sentence do.
+    """
     if session.lang_locked or detected not in LANGUAGES:
         return
-    if detected != "en-IN" or session.customer_lang is None:
+    short_latin = _looks_english(said) and len(said.split()) < 3
+    if session.customer_lang is None:
+        session.customer_lang = "en-IN" if short_latin else detected
+    elif not short_latin:
         session.customer_lang = detected
 
 
@@ -237,14 +307,33 @@ async def customer_turn(
     filename: str = "audio.wav",
     content_type: str = "audio/wav",
     text: str | None = None,
+    heard: tuple[str, str, str | None] | None = None,
+    stt_ms: int | None = None,
 ) -> AsyncIterator[dict]:
-    """One exchange: customer speaks/types → agent acts → agent replies (streamed as events)."""
+    """One exchange: customer speaks/types → agent acts → agent replies (streamed as events).
+
+    `heard` = (native transcript, English, detected language) already produced by the realtime
+    speech-to-text stream (see the /listen WebSocket); then no audio is uploaded or transcribed here.
+    """
     async with session.lock:
+        clock = time.perf_counter()
+        timings: dict[str, int] = {}
+
+        def lap(step: str) -> None:
+            nonlocal clock
+            now = time.perf_counter()
+            timings[step] = round((now - clock) * 1000)
+            clock = now
+
         native, text_en, detected = (text or "").strip(), "", None
         hint = session.customer_lang if session.lang_locked else None
 
         # 1. Listen
-        if audio:
+        if heard:
+            native, text_en, detected = heard[0].strip(), (heard[1] or "").strip(), heard[2]
+            if stt_ms is not None:
+                timings["speech_to_text"] = stt_ms  # end of speech → final transcript, on the live stream
+        elif audio:
             yield {"type": "step", "step": "hearing"}
             if not sarvam.enabled():
                 yield {"type": "error", "message": "Voice needs a SARVAM_API_KEY in backend/.env. You can type instead."}
@@ -261,6 +350,7 @@ async def customer_turn(
             native, detected = native_res
             if not isinstance(en_res, BaseException):
                 text_en = en_res[0]
+            lap("speech_to_text")
         elif native and sarvam.enabled() and not session.lang_locked:
             # Typed text: detect the language and translate to English in one call
             try:
@@ -272,7 +362,7 @@ async def customer_turn(
             yield {"type": "error", "message": "I didn't catch anything. Please speak again."}
             return
 
-        _update_language(session, detected)
+        _update_language(session, detected, native)
         await catalog.ensure_language(session.customer_lang)
 
         # 2. Understand
@@ -284,6 +374,7 @@ async def customer_turn(
             except Exception as exc:
                 log.warning("translate to English failed: %s", exc)
                 text_en = native
+        lap("understand")
         cmsg = session.add_message(role="customer", to="both", lang=detected or session.lang, text=native, text_en=text_en)
         yield {"type": "customer_message", "message": cmsg.to_dict(), "session": session.to_dict(after=cmsg.id)}
 
@@ -295,6 +386,9 @@ async def customer_turn(
             f"Customer ({language_name(session.customer_lang)}) said: \"{native}\"\n"
             f"English translation: \"{text_en}\"\n"
             f"Basket before this message: {session.basket_summary_en()}"
+            # repeated per turn: the model follows it more reliably here than in the system prompt alone
+            + (f"\nReply in {language_name(session.customer_lang)}, in its own script."
+               if session.lang != "en-IN" else "")
         )
         try:
             if not llm.enabled():
@@ -303,7 +397,7 @@ async def customer_turn(
                 if ev["type"] == "reply":
                     reply_en = ev["text"]
                 else:
-                    handoff = handoff or (ev["name"] == "send_to_shopkeeper" and ev["result"].get("will_send"))
+                    handoff = handoff or (ev["name"] == "checkout" and ev["result"].get("will_checkout"))
                     yield {**ev, "session": session.to_dict(after=session._seq)}
         except llm.LLMError as exc:
             if llm.enabled():
@@ -312,38 +406,58 @@ async def customer_turn(
                 if ev["type"] == "reply":
                     reply_en = ev["text"]
                 else:
-                    handoff = handoff or (ev["name"] == "send_to_shopkeeper" and ev["result"].get("will_send"))
+                    handoff = handoff or (ev["name"] == "checkout" and ev["result"].get("will_checkout"))
                     yield {**ev, "session": session.to_dict(after=session._seq)}
         reply_en = reply_en or "Okay. Anything else?"
+        lap("agent")
 
         # 4. Speak (text first, audio when ready)
         yield {"type": "step", "step": "speaking"}
-        try:
-            reply = await sarvam.translate(reply_en, "en-IN", session.lang) if session.lang != "en-IN" else reply_en
-        except Exception as exc:
-            log.warning("reply translation failed: %s", exc)
-            reply = reply_en
+        reply, reply_en = await _localise_reply(reply_en, session.lang)
+        lap("translate_reply")
         amsg = session.add_message(role="agent", to="customer", lang=session.lang, text=reply, text_en=reply_en,
                                    translations={session.lang: reply}, kind="speech")
+        # Synthesis starts now, before the browser even asks; its audio request then streams from Sarvam's
+        # MP3 as it is generated (services/speech.py), so the first sound comes ~0.5 s after the text.
+        speaking = speech.start(amsg, session.lang, reply)
         yield {"type": "agent_message", "message": amsg.to_dict()}
-        try:
-            wav = await sarvam.speak(reply, session.lang)
-        except Exception as exc:
-            log.warning("TTS failed: %s", exc)
-            wav = None
-        if wav:
-            amsg.audio[session.lang] = wav
+        if speaking:
             yield {"type": "audio", "message_id": amsg.id, "lang": session.lang}
+        if not reply_en:
+            spawn(_fill_english(amsg))
 
-        # 5. Hand the list to the shopkeeper if the customer is done
-        if handoff and session.stage == "shopping":
-            await orders.send_to_merchant(session, notify_customer=False)
+        # 5. Customer is done: hand the list to the shopkeeper and raise the Cashfree payment QR
+        if handoff:
+            if session.stage == "shopping":
+                await orders.send_to_merchant(session, notify_customer=False)
+            res = await orders.checkout(session, announce_customer=False)
+            if not res.get("ok"):
+                log.error("auto checkout failed for session %s: %s", session.id, res.get("error"))
+                await orders.announce(
+                    session,
+                    "Sorry, I could not create the payment QR just now. The shopkeeper will set up your payment.",
+                    to="customer",
+                )
+                await orders.announce(
+                    session,
+                    f"Could not create the payment QR automatically ({res.get('error')}). Please press Ask to pay.",
+                    to="merchant",
+                )
 
-        from app.services.store import spawn
         # Let the shopkeeper follow the conversation in their own language too
         spawn(orders.translate_for_merchant(session, cmsg))
         spawn(orders.translate_for_merchant(session, amsg))
-        yield {"type": "done", "session": session.to_dict(after=cmsg.id - 1)}
+        timings["total"] = sum(timings.values())
+        log.info("turn timings (ms): %s", timings)
+        yield {"type": "done", "session": session.to_dict(after=cmsg.id - 1), "timings": timings}
+
+
+async def _fill_english(msg) -> None:
+    """English copy of a reply the model wrote natively, for the records (off the critical path)."""
+    try:
+        msg.text_en = await sarvam.translate(msg.text, msg.lang, "en-IN")
+    except Exception as exc:
+        log.info("english copy failed: %s", exc)
 
 
 async def greet(session: Session) -> None:

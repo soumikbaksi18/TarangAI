@@ -30,6 +30,8 @@ class Message:
     text_en: str = ""
     translations: dict[str, str] = field(default_factory=dict)
     audio: dict[str, bytes] = field(default_factory=dict)
+    # speech being synthesised right now, per language (see services/speech.py); not serialised
+    speech: dict = field(default_factory=dict, repr=False)
     kind: str = "speech"  # speech | notice
     ts: float = field(default_factory=time.time)
 
@@ -49,7 +51,7 @@ class Message:
             "text": self.text,
             "text_en": self.text_en,
             "translations": self.translations,
-            "audio_langs": sorted(self.audio.keys()),
+            "audio_langs": sorted(set(self.audio) | set(self.speech)),
             "kind": self.kind,
             "ts": self.ts,
         }

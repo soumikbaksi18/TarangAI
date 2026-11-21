@@ -131,7 +131,7 @@ def remove(sku: str) -> None:
 
 async def enrich(item: Item) -> None:
     """Fill the names customers will say: the product in each core language (Sarvam Translate)
-    and romanised spellings (DeepSeek), so "rendu packet Lays" finds a product typed in English."""
+    and romanised spellings (Sarvam LLM), so "rendu packet Lays" finds a product typed in English."""
     missing = [lang for lang in CORE_LANGS if lang not in item.names]
     tasks = [_translate_name(item.name, lang) for lang in missing]
     aliases_task = _romanised_aliases(item) if llm.enabled() and len(item.aliases) < 3 else None

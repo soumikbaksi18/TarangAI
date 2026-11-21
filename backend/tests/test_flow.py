@@ -13,7 +13,7 @@ from app.services import catalog
 def offline(monkeypatch):
     """Run without any external service: rule-based agent, no TTS, mock payments."""
     s = get_settings()
-    for key in ("sarvam_api_key", "deepseek_api_key", "cashfree_app_id", "cashfree_secret_key"):
+    for key in ("sarvam_api_key", "cashfree_app_id", "cashfree_secret_key"):
         monkeypatch.setattr(s, key, "")
     stock = {sku: item.stock for sku, item in INVENTORY.items()}
     yield
@@ -74,20 +74,35 @@ def test_full_sale():
     state = _turn(client, sid, "one mango")[-1]["session"]
     assert any(u["sku"] == "FRT004" and u["reason"] == "out_of_stock" for u in state["unavailable"])
 
-    state = _turn(client, sid, "that's all")[-1]["session"]
-    assert state["stage"] == "merchant"
-    merchant_msgs = [m for m in client.get(f"/sessions/{sid}").json()["messages"] if m["to"] == "merchant"]
-    assert merchant_msgs and "ಟೊಮ್ಯಾಟೊ" in merchant_msgs[-1]["translations"]["kn-IN"]
-
+    # The shopkeeper can still drop an item before the customer finishes
     state = client.patch(f"/sessions/{sid}/items/DRY001", json={"status": "out_of_stock"}).json()
     assert state["total"] == 80
 
-    state = client.post(f"/sessions/{sid}/checkout").json()
+    # "That's all" sends the list to the shopkeeper and raises the payment QR in one go
+    state = _turn(client, sid, "that's all")[-1]["session"]
     assert state["stage"] == "payment" and state["payment"]["mock"] and state["payment"]["amount"] == 80
+    merchant_msgs = [m for m in client.get(f"/sessions/{sid}").json()["messages"] if m["to"] == "merchant"]
+    assert any("ಟೊಮ್ಯಾಟೊ" in m["translations"]["kn-IN"] for m in merchant_msgs)
+
+    # Asking again doesn't create a second payment
+    order_id = state["payment"]["order_id"]
+    state = _turn(client, sid, "send me the payment link")[-1]["session"]
+    assert state["stage"] == "payment" and state["payment"]["order_id"] == order_id
 
     state = client.post(f"/sessions/{sid}/payment/simulate").json()
     assert state["stage"] == "paid"
     assert INVENTORY["VEG001"].stock == 16
+
+
+def test_asking_for_qr_after_handoff_creates_payment():
+    client = TestClient(app)
+    sid = client.post("/sessions", json={"customer_lang": "en-IN", "merchant_lang": "en-IN"}).json()["id"]
+    _turn(client, sid, "2 kg tomato")
+    state = client.post(f"/sessions/{sid}/send-to-merchant").json()
+    assert state["stage"] == "merchant"
+
+    state = _turn(client, sid, "can you give me the QR code to pay")[-1]["session"]
+    assert state["stage"] == "payment" and state["payment"]["amount"] == 80
 
 
 def test_merchant_say_relays_to_customer():

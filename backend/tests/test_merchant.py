@@ -25,7 +25,7 @@ TERMINAL = {
 @pytest.fixture(autouse=True)
 def offline(monkeypatch):
     s = get_settings()
-    for key in ("sarvam_api_key", "deepseek_api_key", "cashfree_app_id", "cashfree_secret_key"):
+    for key in ("sarvam_api_key", "cashfree_app_id", "cashfree_secret_key"):
         monkeypatch.setattr(s, key, "")
     before = {sku: (item.stock, item.price) for sku, item in INVENTORY.items()}
     merchant.reset()

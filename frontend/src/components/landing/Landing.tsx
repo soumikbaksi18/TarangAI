@@ -492,22 +492,10 @@ export function Landing() {
 
       <header className="nav" id="nav">
         <Link href="/" className="brand" aria-label="TarangAI">
-          <svg viewBox="0 0 22 22" aria-hidden>
-            <circle cx="11" cy="11" r="11" fill="#5b7cf0" />
-            <path
-              d="M5 10.2c2.3-1.6 4.7-1.6 7 0s4.7 1.6 7 0"
-              fill="none"
-              stroke="#fff"
-              strokeWidth="1.8"
-              strokeLinecap="round"
-            />
-            <path
-              d="M5 14.2c2.3-1.6 4.7-1.6 7 0s4.7 1.6 7 0"
-              fill="none"
-              stroke="#fff"
-              strokeWidth="1.8"
-              strokeLinecap="round"
-            />
+          <svg viewBox="0 0 17 20" fill="currentColor" aria-hidden>
+            <rect x="0" y="6" width="4" height="8" />
+            <rect x="6.5" y="0" width="4" height="20" />
+            <rect x="13" y="3.5" width="4" height="13" />
           </svg>
           TarangAI
         </Link>

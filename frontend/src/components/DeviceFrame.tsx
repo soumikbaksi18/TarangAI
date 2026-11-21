@@ -3,15 +3,28 @@
 import { useEffect, useState } from "react";
 import { usePersistent } from "@/lib/usePersistent";
 
-/** The backdrop: five panes of soft light, split by white seams. */
+/**
+ * The backdrop: fluted glass. Six tinted columns of light, soft blue blooms behind them,
+ * a bright veil in the middle so text stays crisp, a touch of grain, and a fade to white.
+ */
 export function Flames() {
   return (
     <div className="flames" aria-hidden>
-      <span />
-      <span />
-      <span />
-      <span />
-      <span />
+      <div className="flutes">
+        <span />
+        <span />
+        <span />
+        <span />
+        <span />
+        <span />
+      </div>
+      <i className="fl-lav" />
+      <i className="fl-bloom fl-b1" />
+      <i className="fl-bloom fl-b2" />
+      <i className="fl-bloom fl-b3" />
+      <i className="fl-veil" />
+      <i className="fl-grain" />
+      <i className="fl-fade" />
     </div>
   );
 }

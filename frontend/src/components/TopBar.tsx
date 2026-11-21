@@ -20,17 +20,17 @@ const NAV = [
   { href: "/shop", label: "Merchant app", hint: "Onboarding and stock, on your phone", icon: Smartphone },
 ];
 
-/** Brand mark, same as the landing page: two waves (tarang) in a periwinkle disc, then the wordmark. */
+/** Brand mark: three bars of a sound wave (tarang), then a heavy wordmark. Pure ink, no tile. Same as the landing page. */
 export function Logo({ compact = false }: { compact?: boolean }) {
   return (
-    <div className="flex items-center gap-[9px] text-ink" aria-label="TarangAI" role="img">
-      <svg viewBox="0 0 22 22" className="size-[24px] shrink-0" aria-hidden>
-        <circle cx="11" cy="11" r="11" fill="#5b7cf0" />
-        <path d="M5 10.2c2.3-1.6 4.7-1.6 7 0s4.7 1.6 7 0" fill="none" stroke="#fff" strokeWidth="1.8" strokeLinecap="round" />
-        <path d="M5 14.2c2.3-1.6 4.7-1.6 7 0s4.7 1.6 7 0" fill="none" stroke="#fff" strokeWidth="1.8" strokeLinecap="round" />
+    <div className="flex items-center gap-[7px] text-ink" aria-label="TarangAI" role="img">
+      <svg viewBox="0 0 17 20" className="h-[19px] w-auto shrink-0" fill="currentColor" aria-hidden>
+        <rect x="0" y="6" width="4" height="8" />
+        <rect x="6.5" y="0" width="4" height="20" />
+        <rect x="13" y="3.5" width="4" height="13" />
       </svg>
       {!compact && (
-        <span className="text-[19px] font-medium leading-none tracking-[-0.025em]" aria-hidden>
+        <span className="text-[22px] font-bold leading-none tracking-[-0.035em]" aria-hidden>
           TarangAI
         </span>
       )}

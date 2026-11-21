@@ -36,6 +36,9 @@ import { usePersistent } from "@/lib/usePersistent";
 /** One-tap phrases: quick for demos, kind to shy customers. */
 const SUGGESTIONS = ["2 kg tomato", "1 packet milk", "2 Maggi"];
 const errMsg = (e: unknown) => (e instanceof Error ? e.message : String(e));
+/** Hands-free: pause after a reply before the mic reopens, and how long it waits for someone to speak. */
+const RELISTEN_DELAY_MS = 600;
+const NO_SPEECH_MS = 12000;
 
 /**
  * Home screen: every language the counter speaks, floating either side of the orb.
@@ -112,23 +115,52 @@ export default function CounterPage() {
   const [typed, setTyped] = useState("");
   const [history, setHistory] = useState(false);
   const [howOpen, setHowOpen] = useState(false);
+  /** Hands-free: once the customer talks, the mic reopens by itself after every reply until they pause or pay. */
+  const [handsFree, setHandsFreeState] = useState(false);
+  const handsFreeRef = useRef(false);
+  const setHandsFree = useCallback((on: boolean) => {
+    handsFreeRef.current = on;
+    setHandsFreeState(on);
+  }, []);
   const recRef = useRef<Recorder | null>(null);
   const stopRef = useRef<() => void>(() => {});
+  const idleRef = useRef<() => void>(() => {});
 
   const greeting = useTypewriter(!!sessionId || starting);
 
-  const beginRecording = useCallback(async () => {
-    queue.stop(); // barge in: stop talking when the customer starts
-    setError(null);
-    const rec = new Recorder({ onLevel: setLevel, onAutoStop: () => stopRef.current() });
-    try {
-      await rec.start();
+  const beginRecording = useCallback(
+    async (auto = false) => {
+      if (recRef.current) return;
+      if (!auto) queue.stop(); // barge in: stop talking when the customer starts
+      setError(null);
+      const rec = new Recorder({
+        onLevel: setLevel,
+        onAutoStop: () => stopRef.current(),
+        onNoSpeech: () => idleRef.current(),
+        noSpeechMs: NO_SPEECH_MS,
+      });
+      try {
+        await rec.start();
+      } catch {
+        setHandsFree(false);
+        setError("Microphone blocked. Allow mic access, or type instead.");
+        return;
+      }
+      // Hands-free was switched off (pause, typing, cancel) while the mic was opening
+      if ((auto && !handsFreeRef.current) || recRef.current) return void rec.cancel();
       recRef.current = rec;
       setRecording(true);
-    } catch {
-      setError("Microphone blocked. Allow mic access, or type instead.");
-    }
-  }, [queue]);
+    },
+    [queue, setHandsFree],
+  );
+
+  /** Close the mic without sending anything. */
+  const dropMic = useCallback(() => {
+    recRef.current?.cancel();
+    recRef.current = null;
+    setRecording(false);
+    setLevel(0);
+  }, []);
 
   const startSale = useCallback(
     async (listen = false) => {
@@ -142,14 +174,17 @@ export default function CounterPage() {
         });
         apply(s, { silentBacklog: false });
         setSessionId(s.id);
-        if (listen) void beginRecording();
+        if (listen) {
+          setHandsFree(true);
+          void beginRecording();
+        }
       } catch (e) {
         setError(`Could not reach the TarangAI backend. Is it running on :8000? (${errMsg(e)})`);
       } finally {
         setStarting(false);
       }
     },
-    [apply, beginRecording, customerChoice, merchantLang, queue],
+    [apply, beginRecording, customerChoice, merchantLang, queue, setHandsFree],
   );
 
   const sendTurn = useCallback(
@@ -179,6 +214,7 @@ export default function CounterPage() {
               break;
             case "error":
               setError(ev.message);
+              setHandsFree(false); // don't loop on a broken turn
               break;
             case "done":
               apply(ev.session);
@@ -187,12 +223,13 @@ export default function CounterPage() {
         });
       } catch (e) {
         setError(errMsg(e));
+        setHandsFree(false);
       } finally {
         setBusy(false);
         setStep(null);
       }
     },
-    [apply, mergeMessage, queue, sessionId],
+    [apply, mergeMessage, queue, sessionId, setHandsFree],
   );
 
   const stopAndSend = useCallback(async () => {
@@ -201,26 +238,70 @@ export default function CounterPage() {
     recRef.current = null;
     setRecording(false);
     setLevel(0);
+    setBusy(true); // hold off hands-free while the clip is encoded
     const blob = await rec.stop().catch(() => null);
     if (!blob) {
+      setBusy(false);
+      setHandsFree(false);
       setError("I didn't hear anything. Tap and speak again.");
       return;
     }
     await sendTurn({ audio: blob });
-  }, [sendTurn]);
+  }, [sendTurn, setHandsFree]);
 
   useEffect(() => {
     stopRef.current = () => void stopAndSend();
-  }, [stopAndSend]);
+    // Nobody spoke for a while: go quiet until someone taps the mic again
+    idleRef.current = () => {
+      dropMic();
+      setHandsFree(false);
+    };
+  }, [stopAndSend, dropMic, setHandsFree]);
 
   useEffect(() => () => recRef.current?.cancel(), []);
 
   const toggleRecord = async () => {
-    if (recording) return void stopAndSend();
+    if (recording) {
+      setHandsFree(false); // "Pause mic": send what was said, then stay off
+      return void stopAndSend();
+    }
     if (!sessionId) return void startSale(true);
     if (busy) return;
+    setHandsFree(true);
     await beginRecording();
   };
+
+  // Hands-free loop: reopen the mic once the agent has finished replying
+  const stage = session?.stage;
+  const canAutoListen =
+    handsFree &&
+    !!sessionId &&
+    (stage === "shopping" || stage === "merchant") &&
+    !recording &&
+    !busy &&
+    !speaking &&
+    !starting &&
+    !typing &&
+    !acting;
+  useEffect(() => {
+    if (!canAutoListen) return;
+    const t = setTimeout(() => void beginRecording(true), RELISTEN_DELAY_MS);
+    return () => clearTimeout(t);
+  }, [canAutoListen, beginRecording]);
+
+  // Something started playing (e.g. a shopkeeper message) before the customer spoke:
+  // close the mic so it doesn't record the speaker, and reopen it when playback ends.
+  useEffect(() => {
+    if (handsFree && speaking && recording && recRef.current && !recRef.current.heardSpeech) dropMic();
+  }, [handsFree, speaking, recording, dropMic]);
+
+  // Payment or a finished sale ends the hands-free loop
+  useEffect(() => {
+    if (stage === "payment" || stage === "paid") {
+      if (handsFreeRef.current) setHandsFree(false);
+      if (recRef.current && !recRef.current.heardSpeech) dropMic();
+    }
+  }, [stage, dropMic, setHandsFree]);
 
   const submitText = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -254,10 +335,8 @@ export default function CounterPage() {
   /** Drop the mic and anything playing, and forget the current sale. */
   const resetCounter = () => {
     queue.stop();
-    recRef.current?.cancel();
-    recRef.current = null;
-    setRecording(false);
-    setLevel(0);
+    setHandsFree(false);
+    dropMic();
     setTyping(false);
     setTyped("");
   };
@@ -269,17 +348,15 @@ export default function CounterPage() {
   const nextCustomer = async () => {
     resetCounter();
     await startSale();
+    setHandsFree(true); // the mic opens by itself once the greeting has been spoken
   };
   const startTyping = () => {
-    recRef.current?.cancel();
-    recRef.current = null;
-    setRecording(false);
-    setLevel(0);
+    setHandsFree(false);
+    dropMic();
     setTyping(true);
   };
 
   const C = lang(session?.customer_lang);
-  const stage = session?.stage;
   const orbState: OrbState =
     stage === "paid" ? "paid" : recording ? "listening" : speaking ? "speaking" : busy || starting ? "thinking" : "idle";
   const lastCustomer = [...messages].reverse().find((m) => m.role === "customer");
@@ -305,6 +382,8 @@ export default function CounterPage() {
             ? { tone: "live", label: step ? STEP_LABEL[step] : "Working" }
             : speaking
               ? { tone: "live", label: `Speaking${heardIn}` }
+              : handsFree
+                ? { tone: "live", label: `Listening${heardIn}` }
               : stage === "merchant"
                 ? { tone: "warn", label: "Shopkeeper is packing" }
                 : { tone: "off", label: "Mic off" };
@@ -595,6 +674,13 @@ export default function CounterPage() {
                       <Keyboard className="size-4" aria-hidden /> Type instead
                     </button>
                   </div>
+                )}
+                {!typing && (
+                  <p className="text-[13px] leading-5 text-subtle" aria-live="polite">
+                    {handsFree
+                      ? "Hands-free: keep talking, the mic opens again after each reply"
+                      : "Tap once, then just keep talking. The mic stays on for the whole order"}
+                  </p>
                 )}
               </div>
             </>

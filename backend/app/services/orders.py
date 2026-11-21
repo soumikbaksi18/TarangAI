@@ -229,7 +229,8 @@ async def merchant_say(session: Session, text: str, lang: str, text_en: str | No
 
 # ---------------------------------------------------------------- payment
 
-async def checkout(session: Session) -> dict:
+async def checkout(session: Session, announce_customer: bool = True) -> dict:
+    """Create the Cashfree UPI QR for the bill. announce_customer=False when the agent's own reply already told them."""
     s = get_settings()
     if session.stage in ("payment", "paid") and session.payment:
         return {"ok": True, "payment": session.payment.to_dict()}
@@ -262,10 +263,11 @@ async def checkout(session: Session) -> dict:
     session.stage = "payment"
     session.touch()
     total = catalog.fmt_number(amount)
-    await asyncio.gather(
-        announce(session, f"Your total is ₹{total}. Please scan the QR code on the screen to pay.", to="customer"),
-        announce(session, f"Payment request of ₹{total} sent to the customer.", to="merchant"),
-    )
+    notices = [announce(session, f"Payment request of ₹{total} sent to the customer.", to="merchant")]
+    if announce_customer:
+        notices.append(announce(session, f"Your total is ₹{total}. Please scan the QR code on the screen to pay.",
+                                to="customer"))
+    await asyncio.gather(*notices)
     return {"ok": True, "payment": session.payment.to_dict()}
 
 

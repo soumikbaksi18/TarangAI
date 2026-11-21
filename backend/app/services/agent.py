@@ -48,8 +48,9 @@ TOOLS = [
             "reason": {"type": "string", "enum": ["not_sold", "out_of_stock"]}},
             "required": ["item_name_english", "reason"]}}},
     {"type": "function", "function": {
-        "name": "send_to_shopkeeper",
-        "description": "The customer has finished choosing. Send the basket to the shopkeeper (in the shopkeeper's language) to pack and bill.",
+        "name": "checkout",
+        "description": "The customer is done shopping, or asks for the bill, a payment QR code or a payment link. "
+                       "Sends the order to the shopkeeper to pack and creates the UPI payment QR for the total on screen.",
         "parameters": {"type": "object", "properties": {}}}},
 ]
 
@@ -58,7 +59,8 @@ def _system_prompt(session: Session) -> str:
     stage_note = {
         "shopping": "The customer is choosing items.",
         "merchant": "The list has been sent to the shopkeeper, who is packing it. The customer may still add or change items; changes show up for the shopkeeper.",
-        "payment": "The bill is created and a payment QR is on screen. The basket can no longer change. Help the customer pay.",
+        "payment": "The bill is created and the payment QR is on screen. The basket can no longer change. "
+                   "If they ask for the QR or payment link again, tell them to scan the QR on the screen with any UPI app.",
         "paid": "The customer has paid. Thank them.",
     }.get(session.stage, "")
     return f"""You are TarangAI, the voice assistant behind the counter of {merchant.shop_name()}, a kirana (grocery) shop in {merchant.shop_city()}, India.
@@ -72,7 +74,7 @@ Rules:
 - Quantities are in the item's unit. Convert: "500 grams" of a per-kg item = 0.5, "half kilo" = 0.5, "quarter kilo" = 0.25. Bananas and eggs are per dozen. If no quantity is said, use 1.
 - Handle several items in one message; call several tools at once.
 - If something is not in the catalogue, or is OUT OF STOCK, call mark_unavailable and politely say it is not available; suggest a close alternative from the catalogue if there is one. Never invent items or prices.
-- When the customer says they are done ("that's all", "bas", "nothing else", "bill please", "pack it"), call send_to_shopkeeper, then tell them their total and that the shopkeeper is packing it.
+- When the customer says they are done ("that's all", "bas", "nothing else", "bill please", "pack it") or asks to pay, for the QR code or for a payment link, call checkout. Then tell them their total and that the payment QR is on the screen to scan with any UPI app. Never say you cannot give a QR or payment link.
 - Answer price questions from the catalogue.
 - Your reply is translated into {language_name(session.customer_lang)} and spoken aloud. Write short, warm, simple English: at most 2 short sentences, no lists, no markdown, no emojis, no SKUs. Write amounts like ₹80. Say what changed and ask if they need anything else.
 
@@ -103,10 +105,14 @@ async def _run_tool(session: Session, name: str, args: dict) -> dict:
                 session, str(args.get("item_name_english", "")), str(args.get("item_name_as_said", "")),
                 str(args.get("sku", "") or ""), str(args.get("reason", "not_sold")),
             )
-        if name == "send_to_shopkeeper":
+        if name == "checkout":
+            if session.stage in ("payment", "paid") and session.payment:
+                return {"ok": True, "already_created": True, "total": session.payment.amount,
+                        "note": "The payment QR is already on screen." if session.stage == "payment" else "Already paid."}
             if not session.billable_lines():
                 return {"ok": False, "error": "The basket is empty; ask what they want first."}
-            return {"ok": True, "will_send": True, "total": session.total}
+            # The order is sent and the Cashfree QR created right after the reply (see customer_turn).
+            return {"ok": True, "will_checkout": True, "total": session.total}
     except (TypeError, ValueError) as exc:
         return {"ok": False, "error": f"Bad arguments: {exc}"}
     return {"ok": False, "error": f"Unknown tool {name}"}
@@ -149,7 +155,7 @@ _NUMBER_WORDS = {
     "nine": 9, "ten": 10, "eleven": 11, "twelve": 12, "half": 0.5, "quarter": 0.25, "ek": 1, "do": 2, "teen": 3,
     "char": 4, "paanch": 5, "aadha": 0.5, "adha": 0.5,
 }
-_DONE = re.compile(r"\b(that'?s all|that is all|done|finish|nothing else|no more|bas|bill|checkout|pack it)\b", re.I)
+_DONE = re.compile(r"\b(that'?s all|that is all|done|finish|nothing else|no more|bas|bill|checkout|pack it|pay|payment|qr|upi|link)\b", re.I)
 _REMOVE = re.compile(r"\b(remove|cancel|don'?t want|do not want|no need|delete|hatao)\b", re.I)
 _UNIT_WORDS = re.compile(r"\b(kgs?|kilos?|kilograms?|grams?|gms?|g|litres?|liters?|l|packets?|packs?|pieces?|pcs?|bottles?|dozens?|bunch(es)?|of|please|give|me|i|want|need|and|also|some|the|add)\b", re.I)
 
@@ -174,8 +180,8 @@ def _parse_chunk(chunk: str) -> tuple[float | None, bool, str]:
 async def _rule_agent(session: Session, text_en: str, native: str) -> AsyncIterator[dict]:
     text = text_en or native
     if _DONE.search(text) and session.billable_lines():
-        yield {"type": "tool", "name": "send_to_shopkeeper", "args": {}, "result": {"ok": True, "will_send": True}}
-        yield {"type": "reply", "text": f"Your total is ₹{catalog.fmt_number(session.total)}. I'm sending your list to the shopkeeper now."}
+        yield {"type": "tool", "name": "checkout", "args": {}, "result": {"ok": True, "will_checkout": True}}
+        yield {"type": "reply", "text": f"Your total is ₹{catalog.fmt_number(session.total)}. Please scan the QR code on the screen to pay."}
         return
     removing = bool(_REMOVE.search(text))
     added, missing, removed = [], [], []
@@ -303,7 +309,7 @@ async def customer_turn(
                 if ev["type"] == "reply":
                     reply_en = ev["text"]
                 else:
-                    handoff = handoff or (ev["name"] == "send_to_shopkeeper" and ev["result"].get("will_send"))
+                    handoff = handoff or (ev["name"] == "checkout" and ev["result"].get("will_checkout"))
                     yield {**ev, "session": session.to_dict(after=session._seq)}
         except llm.LLMError as exc:
             if llm.enabled():
@@ -312,7 +318,7 @@ async def customer_turn(
                 if ev["type"] == "reply":
                     reply_en = ev["text"]
                 else:
-                    handoff = handoff or (ev["name"] == "send_to_shopkeeper" and ev["result"].get("will_send"))
+                    handoff = handoff or (ev["name"] == "checkout" and ev["result"].get("will_checkout"))
                     yield {**ev, "session": session.to_dict(after=session._seq)}
         reply_en = reply_en or "Okay. Anything else?"
 
@@ -335,9 +341,23 @@ async def customer_turn(
             amsg.audio[session.lang] = wav
             yield {"type": "audio", "message_id": amsg.id, "lang": session.lang}
 
-        # 5. Hand the list to the shopkeeper if the customer is done
-        if handoff and session.stage == "shopping":
-            await orders.send_to_merchant(session, notify_customer=False)
+        # 5. Customer is done: hand the list to the shopkeeper and raise the Cashfree payment QR
+        if handoff:
+            if session.stage == "shopping":
+                await orders.send_to_merchant(session, notify_customer=False)
+            res = await orders.checkout(session, announce_customer=False)
+            if not res.get("ok"):
+                log.error("auto checkout failed for session %s: %s", session.id, res.get("error"))
+                await orders.announce(
+                    session,
+                    "Sorry, I could not create the payment QR just now. The shopkeeper will set up your payment.",
+                    to="customer",
+                )
+                await orders.announce(
+                    session,
+                    f"Could not create the payment QR automatically ({res.get('error')}). Please press Ask to pay.",
+                    to="merchant",
+                )
 
         from app.services.store import spawn
         # Let the shopkeeper follow the conversation in their own language too

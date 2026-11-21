@@ -31,13 +31,13 @@ Two humans talk to one app in two different languages; the backend is the bridge
    └──────────┬──────────────────────┬──────────────────────┬───────────┘
               │                      │                      │
               ▼                      ▼                      ▼
-   ┌─────────────────┐   ┌─────────────────┐   ┌─────────────────────┐
-   │     Sarvam AI   │   │     Sarvam      │   │     Cashfree PG     │
-   │  speech-to-text │   │  chat + tool    │   │  orders · UPI QR    │
-   │  translate      │   │  calling        │   │  terminals · sandbox│
-   │  text-to-speech │   │  (the agent's   │   │  payment simulate   │
-   │  vision (photos)│   │   "brain")      │   └─────────────────────┘
-   └─────────────────┘   └─────────────────┘
+   ┌─────────────────────┐  ┌─────────────────────┐  ┌─────────────────────┐
+   │ Sarvam AI — voice   │  │ Sarvam LLM          │  │     Cashfree PG     │
+   │ saaras STT          │  │ sarvam-105B chat +  │  │  orders · UPI QR    │
+   │ mayura translate    │  │ tool calling — the  │  │  terminals · sandbox│
+   │ bulbul TTS          │  │ agent's "brain";    │  │  payment simulate   │
+   │ gemma4 vision       │  │ same SARVAM_API_KEY │  └─────────────────────┘
+   └─────────────────────┘  └─────────────────────┘
               │
               ▼
    ┌─────────────────┐
@@ -45,9 +45,11 @@ Two humans talk to one app in two different languages; the backend is the bridge
    └─────────────────┘   (from product_ai, for scan-to-draft)
 ```
 
-Every external integration degrades gracefully: no Sarvam key → typing works, replies
-stay English; no Sarvam key → a rule-based agent parses items and quantities; no
-Cashfree keys → payments run in demo mode with a simulate button.
+All the AI runs on one key: voice (STT/translate/TTS/vision) and the agent's brain
+(Sarvam-105B with tool calling) share `SARVAM_API_KEY`. Everything degrades gracefully
+without it: typing still works, replies stay English, and a rule-based agent parses
+items and quantities instead of the LLM. No Cashfree keys → payments run in demo mode
+with a simulate button.
 
 ---
 
@@ -66,7 +68,8 @@ Cashfree keys → payments run in demo mode with a simulate button.
  │   ├─ payments.py ............. POST /payments/webhook (Cashfree, HMAC-verified)
  │   └─ merchant.py ............ onboarding · inventory CRUD · voice/scan → drafts
  ├─ services/
- │   ├─ agent.py ................ the counter agent: LLM with tools, rule fallback
+ │   ├─ agent.py ................ the counter agent: Sarvam-105B with tools, rule
+ │   │                          fallback, native-language replies
  │   ├─ orders.py ............... basket ops · hand-off · checkout · mark_paid
  │   ├─ store.py ................ in-memory Session / CartLine / Message / Payment
  │   ├─ shelf.py ................ merchant's writes to the shelf (create/update/
@@ -76,7 +79,9 @@ Cashfree keys → payments run in demo mode with a simulate button.
  │   │                          runtime translation cache (_translated_names)
  │   ├─ merchant.py ............. onboarding state, Cashfree terminal registration
  │   ├─ serialize.py ............ item_dict — the JSON shape shared with the UI
- │   └─ sarvam.py · llm.py · cashfree.py ......... thin HTTP clients
+ │   └─ sarvam.py · llm.py · cashfree.py ......... thin HTTP clients (sarvam.py =
+ │                          voice: STT/translate/TTS/vision; llm.py = Sarvam-105B
+ │                          chat with tools — same SARVAM_API_KEY)
  ├─ core/
  │   ├─ config.py ............... pydantic Settings from .env, *_enabled flags
  │   ├─ db.py ................... SQLite (WAL): `merchant` + `items` tables,
@@ -94,7 +99,7 @@ Cashfree keys → payments run in demo mode with a simulate button.
 streamed to the UI as one NDJSON line.
 
 ```
-  UI            agent (customer_turn)      Sarvam Voice      Sarvam    orders / cart
+  UI            agent (customer_turn)      Sarvam voice      Sarvam LLM  orders / cart
    │                 │                       │                 │                │
    │ POST /turn (audio | text)               │                 │                │
    │ holds session.lock for the whole turn   │                 │                │
@@ -108,41 +113,53 @@ streamed to the UI as one NDJSON line.
    │                 │────────────────────────────────────────▶│                │
    │                 │ chat(system prompt + catalogue + tools) │                │
    │                 │ ◀ tool_calls: search_inventory · add_to_basket · set_quantity ·
-   │                 │   remove_from_basket · mark_unavailable · send_to_shopkeeper
+   │                 │   remove_from_basket · mark_unavailable · checkout
    │ tool events     │                       │                 │                │
    │                 │ basket ops (add_item / remove_item / …)
    │                 │─────────────────────────────────────────────────────────▶│
    │                 │ … up to 5 tool rounds … cart + total updates             │
-   │                  ◀───────── final English reply ──────────│                │
-   │                 │ translate EN → customer language        │                │
+   │                 │◀── final reply (customer's language) ───│                │
+   │                 │ reply language checked — translated only if wrong        │
    │                 │──────────────────────▶│                 │                │
    │                 │ TTS per sentence, parallel, stitched WAV                 │
    │ agent_message + audio (WAV)             │                                  │
    │◀────────────────│                       │                                  │
-   │                 │ handoff? → send_to_merchant: announces to BOTH
-   │                 │ sides, each in their language (fire-and-forget)
+   │                 │ handoff? → order sent to the shopkeeper AND
+   │                 │ the UPI QR raised (orders.checkout); on failure
+   │                 │ both sides are told — shopkeeper: "Ask to pay"
    │ done            │                       │                 │                │
    │◀────────────────│                       │                 │                │
    │                 │                       │                 │                │
 ```
 
+The model is asked to write its reply directly in the customer's language and script.
+`_localise_reply` then checks which language actually came back and translates only when
+it must — the model answered in English, or in a different Indian language than the
+customer is speaking. An English copy is kept for the records (`text_en`).
+
 If Sarvam is unavailable (no key, or the call fails), the same turn is handled by the
 **rule-based agent** in `agent.py`: regex chunks the sentence, parses quantities
 ("aadha kilo" → 0.5), fuzzy-matches each name against the catalogue, and calls the same
-basket ops. Remove verbs ("remove / cancel / hatao / …") take the item out.
+basket ops. Remove verbs ("remove / cancel / hatao / …") take the item out; "that's
+all / bill / pay / QR" triggers the same checkout as the LLM tool.
 
 ---
 
 ## 4. Sale lifecycle (session stages)
 
 ```
-                 send_to_shopkeeper ("that's all",        checkout ("Ask to pay":
-                 tool, or Send button)                    Cashfree order + UPI QR)
+                 agent checkout tool — the customer says     "Ask to pay" button on the
+                 "that's all", or asks for the bill / QR:     packing screen (or the
+                 order sent to the shopkeeper AND the         checkout tool again, when
+                 UPI QR raised (→ payment, same turn)         items changed while packing)
  ┌──────────┐ ─────────────────────────────▶ ┌──────────┐ ─────────────────────▶ ┌─────────┐
  │ shopping │                                │ merchant │                       │ payment │──PAID──▶ ┌──────┐
  └──────────┘                                └──────────┘                       └─────────┘          │ paid │
    │    ▲                                        ▲                                                          └──────┘
    │    │                                        │
+   │    │   the voice path doesn't pause in "merchant": saying "that's all"
+   │    │   sends the order and raises the QR in the same turn
+   │    │
    │    │   basket editable in shopping AND merchant stages:
    │    │     · voice ("remove the milk")            PAID arrives one of three ways:
    │    │     · +/- stepper on the order card         · Cashfree webhook (HMAC-verified;
@@ -200,8 +217,11 @@ Sessions are ephemeral — one session is one sale at the counter.
 ## 6. Payment flow (Cashfree)
 
 ```
-  UI / orders.checkout                Cashfree                    customer's phone
+  agent / "Ask to pay" / checkout      Cashfree                    customer's phone
       │                                │                              │
+      │  triggered by voice (the agent's checkout tool) or the       │
+      │  shopkeeper's "Ask to pay" button — both call                │
+      │  orders.checkout:                                             │
       │  POST /orders                  │  order (+ terminal payload   │
       │───────────────────────────────▶│   if a terminal is on file)  │
       │                                │                              │
@@ -218,6 +238,9 @@ Sessions are ephemeral — one session is one sale at the counter.
       │     Cashfree keys are set (needs https PUBLIC_BACKEND_URL)    │
       │   · GET /sessions/{id} → refresh_payment → GET /orders/{id}   │
       │   · sandbox: simulate button → Cashfree /simulate → poll      │
+      │                                │                              │
+      │  QR creation failed? the agent apologises to the customer     │
+      │  and tells the shopkeeper to press "Ask to pay"               │
       │                                │                              │
       │  mark_paid → stage "paid", stock -= sold quantities,          │
       │  spoken thanks to customer AND shopkeeper                     │

@@ -427,3 +427,159 @@
 
 /* sits between the statement and the dark split; leave room before the dark panel */
 .ta-landing .below-feat { padding-bottom: 16vh; }
+
+/* ===================================================================== ambient loops
+   Run only while the mosaic is on screen (.f-live) and never during the entrance (.f-run). */
+.ta-landing .f-mag { position: relative; overflow: hidden; }
+.ta-landing .f-mag svg { position: relative; z-index: 1; }
+.ta-landing .f-scan {
+  position: absolute;
+  left: calc(8 * var(--u)); right: calc(8 * var(--u)); top: calc(10 * var(--u));
+  height: calc(2 * var(--u));
+  border-radius: calc(2 * var(--u));
+  background: #5b7cf0;
+  box-shadow: 0 0 calc(8 * var(--u)) rgba(91, 124, 240, 0.8);
+  opacity: 0;
+}
+.ta-landing .f-paid {
+  display: inline-grid;
+  place-items: center;
+  min-width: calc(112 * var(--u));
+}
+.ta-landing .f-paid > span {
+  grid-area: 1 / 1;
+  display: inline-flex;
+  align-items: center;
+  gap: calc(8 * var(--u));
+}
+.ta-landing .f-paid-wait { opacity: 0; color: #55647e; }
+.ta-landing .f-spin {
+  width: calc(12 * var(--u)); height: calc(12 * var(--u));
+  border-radius: 50%;
+  border: calc(2 * var(--u)) solid rgba(85, 100, 126, 0.25);
+  border-top-color: #55647e;
+}
+.ta-landing .f-q.hot { position: relative; overflow: hidden; }
+
+/* a fresh notification slides in each time it changes */
+.ta-landing .f-live .f-toast { animation: f-toast-in 0.55s cubic-bezier(0.16, 1, 0.3, 1); }
+@keyframes f-toast-in { from { opacity: 0; translate: 0 calc(14 * var(--u)); scale: 0.97; } }
+
+/* languages take turns speaking */
+.ta-landing .f-live:not(.f-run) .f-chip:not(.f-chip-tilt) {
+  animation: f-speak 7.2s ease-in-out infinite;
+  animation-delay: calc(var(--i) * 1.2s);
+}
+@keyframes f-speak {
+  0%, 15%, 100% {
+    translate: 0 0;
+    background-color: rgba(247, 253, 255, 0.95);
+    box-shadow: 0 0 0 calc(3 * var(--u)) rgba(0, 0, 0, 0.047);
+    color: #131313;
+  }
+  5%, 10% {
+    translate: 0 calc(-4 * var(--u));
+    background-color: #fff;
+    box-shadow: 0 0 0 calc(3 * var(--u)) rgba(91, 124, 240, 0.45), 0 calc(10 * var(--u)) calc(20 * var(--u)) calc(-10 * var(--u)) rgba(91, 124, 240, 0.6);
+    color: #3d55c4;
+  }
+}
+.ta-landing .f-live:not(.f-run) .f-chip-tilt { animation: f-wobble 4.6s ease-in-out infinite; }
+@keyframes f-wobble { 50% { rotate: -8deg; translate: 0 calc(-5 * var(--u)); } }
+
+/* the counter: orb spins, windows float, basket fills, cursor clicks "Order packed" */
+.ta-landing .f-live .f-orb { animation: f-orbspin 5s linear infinite; }
+@keyframes f-orbspin { to { rotate: 360deg; } }
+.ta-landing .f-live:not(.f-run) .f-win-back { animation: f-float 7s ease-in-out infinite; }
+.ta-landing .f-live:not(.f-run) .f-win-front { animation: f-float 6s ease-in-out -2s infinite reverse; }
+@keyframes f-float { 50% { translate: 0 calc(-6 * var(--u)); } }
+/* one shared 6.4s cycle: lines land in order, everything clears together, then it repeats */
+.ta-landing .f-live:not(.f-run) .f-basket p { animation: f-fill-0 6.4s ease-out infinite; }
+.ta-landing .f-live:not(.f-run) .f-basket p:nth-child(2) { animation-name: f-fill-1; }
+.ta-landing .f-live:not(.f-run) .f-basket p:nth-child(3) { animation-name: f-fill-2; }
+@keyframes f-fill-0 {
+  0% { opacity: 0; translate: calc(-8 * var(--u)) 0; }
+  7%, 86% { opacity: 1; translate: 0 0; }
+  94%, 100% { opacity: 0; translate: 0 0; }
+}
+@keyframes f-fill-1 {
+  0%, 9% { opacity: 0; translate: calc(-8 * var(--u)) 0; }
+  16%, 86% { opacity: 1; translate: 0 0; }
+  94%, 100% { opacity: 0; translate: 0 0; }
+}
+@keyframes f-fill-2 {
+  0%, 18% { opacity: 0; translate: calc(-8 * var(--u)) 0; }
+  25%, 86% { opacity: 1; translate: 0 0; }
+  94%, 100% { opacity: 0; translate: 0 0; }
+}
+.ta-landing .f-live:not(.f-run) .f-pill-wf { animation: f-pop 6.4s ease-out infinite; }
+@keyframes f-pop {
+  0%, 38% { opacity: 0; scale: 0.8; }
+  43% { opacity: 1; scale: 1.08; }
+  47%, 86% { opacity: 1; scale: 1; }
+  94%, 100% { opacity: 0; scale: 0.9; }
+}
+.ta-landing .f-live:not(.f-run) .f-cursor { animation: f-click 6.4s ease-in-out infinite; }
+@keyframes f-click {
+  0%, 12% { translate: calc(30 * var(--u)) calc(24 * var(--u)); scale: 1; }
+  34% { translate: calc(-18 * var(--u)) calc(-80 * var(--u)); scale: 1; }
+  38% { translate: calc(-18 * var(--u)) calc(-80 * var(--u)); scale: 0.82; }
+  42%, 70% { translate: calc(-18 * var(--u)) calc(-80 * var(--u)); scale: 1; }
+  92%, 100% { translate: calc(30 * var(--u)) calc(24 * var(--u)); scale: 1; }
+}
+.ta-landing .f-live:not(.f-run) .f-pill-ai svg { animation: f-twinkle 2.6s ease-in-out infinite; }
+@keyframes f-twinkle { 50% { scale: 1.18; rotate: 14deg; } }
+.ta-landing .f-live:not(.f-run) .f-pill-ai .sk i { animation: f-think 2.6s ease-in-out infinite; }
+.ta-landing .f-live:not(.f-run) .f-pill-ai .sk i + i { animation-delay: 0.3s; }
+@keyframes f-think { 50% { opacity: 0.45; } }
+
+/* inventory: bars breathe, a shine runs up the tallest */
+.ta-landing .f-live:not(.f-run) .f-q {
+  transform-origin: 50% 100%;
+  animation: f-breathe 3.6s ease-in-out infinite;
+}
+.ta-landing .f-live:not(.f-run) .f-col:nth-child(2) .f-q { animation-delay: -0.4s; }
+.ta-landing .f-live:not(.f-run) .f-col:nth-child(3) .f-q { animation-delay: -0.8s; }
+.ta-landing .f-live:not(.f-run) .f-col:nth-child(4) .f-q { animation-delay: -1.2s; }
+.ta-landing .f-live:not(.f-run) .f-col:nth-child(5) .f-q { animation-delay: -1.6s; }
+.ta-landing .f-live:not(.f-run) .f-col:nth-child(6) .f-q { animation-delay: -2s; }
+.ta-landing .f-live:not(.f-run) .f-col:nth-child(7) .f-q { animation-delay: -2.4s; }
+@keyframes f-breathe { 50% { scale: 1 0.94; } }
+.ta-landing .f-q.hot::after {
+  content: "";
+  position: absolute;
+  left: 0; right: 0;
+  height: 40%;
+  top: 100%;
+  background: linear-gradient(180deg, transparent, rgba(255, 255, 255, 0.55), transparent);
+}
+.ta-landing .f-live:not(.f-run) .f-q.hot::after { animation: f-shine 3.2s ease-in-out infinite; }
+@keyframes f-shine { 0% { top: 100%; } 60%, 100% { top: -40%; } }
+
+/* payment: scan the QR, then flip from waiting to paid */
+.ta-landing .f-live .f-scan { animation: f-scanline 4.8s ease-in-out infinite; }
+@keyframes f-scanline {
+  0% { opacity: 0; top: calc(10 * var(--u)); }
+  6% { opacity: 1; }
+  22% { top: calc(32 * var(--u)); }
+  38% { top: calc(10 * var(--u)); opacity: 1; }
+  44%, 100% { opacity: 0; }
+}
+.ta-landing .f-live .f-paid { animation: f-paybg 4.8s ease-in-out infinite; }
+@keyframes f-paybg {
+  0%, 40% { background: #e7ebf3; }
+  48%, 96% { background: var(--ink); }
+  100% { background: #e7ebf3; }
+}
+.ta-landing .f-live .f-paid-wait { animation: f-wait 4.8s ease-in-out infinite; }
+@keyframes f-wait { 0%, 40% { opacity: 1; } 46%, 96% { opacity: 0; } 100% { opacity: 1; } }
+.ta-landing .f-live .f-paid-done { animation: f-done 4.8s ease-in-out infinite; }
+@keyframes f-done { 0%, 42% { opacity: 0; scale: 0.9; } 50%, 94% { opacity: 1; scale: 1; } 100% { opacity: 0; } }
+.ta-landing .f-live .f-spin { animation: f-orbspin 0.8s linear infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ta-landing .f-stage *,
+  .ta-landing .f-stage *::after { animation: none !important; }
+  .ta-landing .f-paid-wait, .ta-landing .f-scan { opacity: 0 !important; }
+  .ta-landing .f-paid-done { opacity: 1 !important; }
+}

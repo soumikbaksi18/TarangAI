@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import "./features.css";
 
 /** Stock by category, from the shop's inventory (64 items). Ascending, so the tallest bar lands last. */
@@ -15,6 +15,34 @@ const STOCK = [
   { label: "VEG", n: 13 },
 ];
 const MAX = 13;
+
+/** What pops up on the shopkeeper's screen, in turn. */
+const TOASTS = [
+  { t: "New order to pack!", s: "3 items, read out in ಕನ್ನಡ", time: "2:34 PM", ic: "bag" },
+  { t: "Payment received", s: "₹170 paid by UPI", time: "2:36 PM", ic: "tick" },
+  { t: "Running low", s: "Green chilli, only 5 left", time: "2:41 PM", ic: "alert" },
+] as const;
+
+function ToastIcon({ kind }: { kind: (typeof TOASTS)[number]["ic"] }) {
+  return (
+    <svg className="f-toast-ic" viewBox="0 0 24 24" aria-hidden>
+      <circle cx="12" cy="12" r="12" fill="#0d0d0d" />
+      {kind === "bag" && (
+        <>
+          <path d="M7.5 9.5h9l-.8 7.2a1.4 1.4 0 0 1-1.4 1.3H9.7a1.4 1.4 0 0 1-1.4-1.3Z" fill="#fff" />
+          <path d="M9.6 9.5V8.6a2.4 2.4 0 0 1 4.8 0v.9" fill="none" stroke="#fff" strokeWidth="1.4" />
+        </>
+      )}
+      {kind === "tick" && <path d="m7.6 12.3 3 3 5.8-6.1" fill="none" stroke="#2fe0d0" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />}
+      {kind === "alert" && (
+        <>
+          <path d="M12 7v6" stroke="#ffb020" strokeWidth="2.2" strokeLinecap="round" />
+          <circle cx="12" cy="16.6" r="1.3" fill="#ffb020" />
+        </>
+      )}
+    </svg>
+  );
+}
 
 function Open({ href, label }: { href: string; label: string }) {
   return (
@@ -41,6 +69,27 @@ const Dots = () => (
  */
 export function Features() {
   const ref = useRef<HTMLDivElement>(null);
+  const [toast, setToast] = useState(0);
+  const [live, setLive] = useState(false);
+
+  // ambient loops run only while the mosaic is on screen
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const io = new IntersectionObserver(([e]) => {
+      setLive(e.isIntersecting);
+      el.classList.toggle("f-live", e.isIntersecting);
+    });
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+
+  useEffect(() => {
+    if (!live) return;
+    const id = window.setInterval(() => setToast((i) => (i + 1) % TOASTS.length), 3200);
+    return () => clearInterval(id);
+  }, [live]);
+  const T = TOASTS[toast];
 
   useEffect(() => {
     const el = ref.current;
@@ -85,17 +134,13 @@ export function Features() {
           <Open href="/app/merchant" label="Shopkeeper" />
           <div className="f-toast-wrap">
             <div className="f-toast-ledge" />
-            <div className="f-toast">
-              <svg className="f-toast-ic" viewBox="0 0 24 24" aria-hidden>
-                <circle cx="12" cy="12" r="12" fill="#0d0d0d" />
-                <path d="M7.5 9.5h9l-.8 7.2a1.4 1.4 0 0 1-1.4 1.3H9.7a1.4 1.4 0 0 1-1.4-1.3Z" fill="#fff" />
-                <path d="M9.6 9.5V8.6a2.4 2.4 0 0 1 4.8 0v.9" fill="none" stroke="#fff" strokeWidth="1.4" />
-              </svg>
+            <div className="f-toast" key={toast} aria-live="polite">
+              <ToastIcon kind={T.ic} />
               <div className="f-toast-txt">
-                <p className="t">New order to pack!</p>
-                <p className="s">3 items, read out in ಕನ್ನಡ</p>
+                <p className="t">{T.t}</p>
+                <p className="s">{T.s}</p>
               </div>
-              <span className="f-time">2:34 PM</span>
+              <span className="f-time">{T.time}</span>
             </div>
           </div>
         </article>
@@ -110,16 +155,16 @@ export function Features() {
           <p className="f-sub">11 Indian languages, auto-detected</p>
           <div className="f-chips">
             <div className="f-row r1">
-              <span className="f-chip" lang="hi">हिन्दी</span>
-              <span className="f-chip" lang="ta">தமிழ்</span>
+              <span className="f-chip" lang="hi" style={{ "--i": 0 } as React.CSSProperties}>हिन्दी</span>
+              <span className="f-chip" lang="ta" style={{ "--i": 1 } as React.CSSProperties}>தமிழ்</span>
             </div>
             <div className="f-row r2">
-              <span className="f-chip" lang="kn">ಕನ್ನಡ</span>
-              <span className="f-chip" lang="te">తెలుగు</span>
+              <span className="f-chip" lang="kn" style={{ "--i": 2 } as React.CSSProperties}>ಕನ್ನಡ</span>
+              <span className="f-chip" lang="te" style={{ "--i": 3 } as React.CSSProperties}>తెలుగు</span>
             </div>
             <div className="f-row r3">
-              <span className="f-chip" lang="bn">বাংলা</span>
-              <span className="f-chip" lang="ml">മലയാളം</span>
+              <span className="f-chip" lang="bn" style={{ "--i": 4 } as React.CSSProperties}>বাংলা</span>
+              <span className="f-chip" lang="ml" style={{ "--i": 5 } as React.CSSProperties}>മലയാളം</span>
             </div>
           </div>
           <span className="f-chip f-chip-tilt" lang="pa">ਪੰਜਾਬੀ</span>
@@ -157,15 +202,15 @@ export function Features() {
                 <div className="f-counter">
                   <span className="f-orb" />
                   <div className="f-basket">
-                    <p>
+                    <p style={{ "--i": 0 } as React.CSSProperties}>
                       <span>Tomato · 2 kg</span>
                       <span>₹80</span>
                     </p>
-                    <p>
+                    <p style={{ "--i": 1 } as React.CSSProperties}>
                       <span>Milk · 1</span>
                       <span>₹30</span>
                     </p>
-                    <p>
+                    <p style={{ "--i": 2 } as React.CSSProperties}>
                       <span>Rice · 1 kg</span>
                       <span>₹60</span>
                     </p>
@@ -231,6 +276,7 @@ export function Features() {
           </h2>
           <div className="f-bar-search">
             <span className="f-mag">
+              <span className="f-scan" aria-hidden />
               <svg viewBox="0 0 24 24" aria-hidden>
                 <path
                   d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2.5v2.5H14zM17.5 17.5H20V20h-2.5zM14 18h2v2h-2zM18 14h2v2h-2z"
@@ -243,8 +289,14 @@ export function Features() {
             </span>
             <span className="f-ph">Scan to pay ₹170 · Sharma Kirana Store</span>
             <span className="f-paid">
-              <span className="sig-dot" aria-hidden />
-              Paid
+              <span className="f-paid-wait" aria-hidden>
+                <span className="f-spin" />
+                Waiting
+              </span>
+              <span className="f-paid-done">
+                <span className="sig-dot" aria-hidden />
+                Paid
+              </span>
             </span>
           </div>
         </article>

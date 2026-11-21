@@ -541,6 +541,17 @@ export function Landing() {
                 </span>
               </a>
             </div>
+
+            <p className="built-row fade-up">
+              <span className="built">
+                <span>Built with</span>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src="/brands/sarvam.svg" alt="Sarvam AI" className="b-sarvam" />
+                <i aria-hidden />
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src="/brands/cashfree.svg" alt="Cashfree Payments" className="b-cashfree" />
+              </span>
+            </p>
           </div>
 
           <div className="speaks fade-up">
@@ -743,7 +754,14 @@ export function Landing() {
 
           <footer className="foot">
             <span>© 2026 TarangAI</span>
-            <span>Speech by Sarvam · Payments by Cashfree</span>
+            <span className="built">
+              <span>Built with</span>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/brands/sarvam.svg" alt="Sarvam AI" className="b-sarvam" />
+              <i aria-hidden />
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/brands/cashfree.svg" alt="Cashfree Payments" className="b-cashfree" />
+            </span>
           </footer>
         </div>
       </main>

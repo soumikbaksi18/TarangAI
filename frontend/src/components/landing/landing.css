@@ -1183,3 +1183,46 @@
     max-width: none;
   }
 }
+
+/* "Built with" partner marks: small, quiet, monochrome */
+.ta-landing .built-row {
+  margin-top: 26px;
+  --d: 1.3s;
+}
+
+.ta-landing .built {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  color: #7c89a0;
+}
+
+.ta-landing .built img {
+  display: block;
+  width: auto;
+  opacity: 0.62;
+  filter: grayscale(1) brightness(0.35);
+  transition: opacity 0.2s, filter 0.2s;
+}
+
+.ta-landing .built img:hover {
+  opacity: 1;
+  filter: none;
+}
+
+.ta-landing .built .b-sarvam {
+  height: 14px;
+}
+
+.ta-landing .built .b-cashfree {
+  height: 15px;
+}
+
+.ta-landing .built i {
+  width: 1px;
+  height: 14px;
+  background: rgba(11, 29, 58, 0.18);
+}

@@ -4,6 +4,7 @@ import {
   ArrowRight,
   ChevronRight,
   Keyboard,
+  Languages,
   Loader2,
   MessagesSquare,
   Mic,
@@ -35,6 +36,25 @@ import { usePersistent } from "@/lib/usePersistent";
 /** One-tap phrases: quick for demos, kind to shy customers. */
 const SUGGESTIONS = ["2 kg tomato", "1 packet milk", "2 Maggi"];
 const errMsg = (e: unknown) => (e instanceof Error ? e.message : String(e));
+
+/**
+ * Home screen: every language the counter speaks, floating either side of the orb.
+ * [x, y] is the chip's centre in px from the orb's centre; tier 1 sits further back.
+ */
+const HOME_LANGS = LANGS.filter((l) => l.code !== "en-IN");
+const CONSTELLATION: [number, number, 0 | 1][] = [
+  [-178, -56, 0],
+  [-292, -2, 0],
+  [-186, 54, 0],
+  [-396, -60, 1],
+  [-384, 62, 1],
+  [178, -54, 0],
+  [300, 6, 0],
+  [196, 58, 0],
+  [398, -58, 1],
+  [388, 66, 1],
+];
+const RIPPLES = [270, 400, 540, 690, 850];
 
 /** What the status pill says while a turn is being worked on. */
 const STEP_LABEL: Record<Step, string> = {
@@ -305,66 +325,118 @@ export default function CounterPage() {
     return (
       <>
         <TopBar />
-        <main className="relative flex min-h-0 flex-1 flex-col items-center justify-center px-6 pb-12 text-center">
+        <main className="relative flex min-h-0 flex-1 flex-col items-center px-8 pb-5 text-center">
           {errorToast}
-          <div className="flex h-[136px] flex-col items-center justify-end">
-            {listeningNow ? (
-              <>
-                <h1 className="text-[40px] font-medium leading-[48px] tracking-[-0.02em] text-ink">
-                  Listening
-                  <span className="dots" aria-hidden>
-                    <i>.</i>
-                    <i>.</i>
-                    <i>.</i>
+
+          <div className="flex min-h-0 w-full flex-1 flex-col items-center justify-center pb-2">
+            <div className="flex h-[144px] flex-col items-center justify-end">
+              {listeningNow ? (
+                <>
+                  <h1 className="text-[44px] font-medium leading-[50px] tracking-[-0.025em] text-ink">
+                    Listening
+                    <span className="dots" aria-hidden>
+                      <i>.</i>
+                      <i>.</i>
+                      <i>.</i>
+                    </span>
+                  </h1>
+                  <p className="fade-up mt-1.5 text-[17px] text-muted">Try “do kilo aata aur ek Parle-G”</p>
+                </>
+              ) : (
+                <>
+                  <span
+                    className="inline-flex h-8 min-w-[104px] items-center justify-center rounded-full bg-white/90 px-3.5 text-[15px] font-semibold text-[#4a63d8] shadow-[inset_0_0_0_1px_var(--line),0_6px_16px_-10px_rgba(91,124,240,.45)]"
+                    aria-hidden
+                  >
+                    {greeting}
+                    <span className="caret" />
                   </span>
-                </h1>
-                <p className="fade-up mt-1 text-[17px] text-muted">Try “do kilo aata aur ek Parle-G”</p>
-              </>
-            ) : (
-              <>
-                <span
-                  className="inline-flex h-8 min-w-[104px] items-center justify-center rounded-full bg-white/90 px-3.5 text-[15px] font-semibold text-[#4b45d6] shadow-[inset_0_0_0_1px_var(--line)]"
-                  aria-hidden
-                >
-                  {greeting}
-                  <span className="caret" />
+                  <h1 className="mt-3 text-[44px] font-medium leading-[50px] tracking-[-0.025em] text-ink">Speak any language.</h1>
+                  <p className="prism-text text-[44px] font-medium leading-[50px] tracking-[-0.025em]">Buy from any shop.</p>
+                </>
+              )}
+            </div>
+
+            {/* the orb, its sound ripples, and the languages it speaks */}
+            <div className="relative mt-6 grid place-items-center">
+              <div className="ripples" data-live={listeningNow} aria-hidden>
+                {RIPPLES.map((d, i) => (
+                  <i key={d} style={{ width: d, height: d, animationDelay: `${i * 0.45}s` }} />
+                ))}
+              </div>
+
+              <div
+                className={`transition-opacity duration-300 ${listeningNow ? "pointer-events-none opacity-0" : ""}`}
+                role="group"
+                aria-label="Customer language"
+              >
+                {HOME_LANGS.map((l, i) => {
+                  const [x, y, tier] = CONSTELLATION[i % CONSTELLATION.length];
+                  const on = customerChoice === l.code;
+                  return (
+                    <button
+                      key={l.code}
+                      lang={l.code}
+                      title={l.name}
+                      aria-pressed={on}
+                      onClick={() => changeCustomerLang(on ? "auto" : l.code)}
+                      className="lang-chip press pop-in"
+                      data-tier={tier}
+                      style={{ translate: `calc(${x}px - 50%) calc(${y}px - 50%)`, animationDelay: `${140 + i * 45}ms` }}
+                    >
+                      <span style={{ animationDuration: `${6 + (i % 4)}s`, animationDelay: `${-i * 0.9}s` }}>{l.native}</span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <button
+                onClick={toggleRecord}
+                disabled={starting}
+                aria-label="Start a sale"
+                className="press relative rounded-full transition-transform hover:scale-[1.02]"
+              >
+                <Orb state={listeningNow ? "listening" : "idle"} level={level} size={168} />
+              </button>
+            </div>
+
+            <div className="relative mt-6">
+              <span className="cta-glow" aria-hidden />
+              <button
+                onClick={toggleRecord}
+                disabled={starting}
+                className={`${btnPrimary} relative h-14 min-w-[256px] gap-3 pl-2.5 pr-6 text-[17px]`}
+              >
+                <span className="grid size-9 place-items-center rounded-full bg-white/15" aria-hidden>
+                  {starting ? <Loader2 className="size-5 animate-spin" /> : <Mic className="size-5" />}
                 </span>
-                <h1 className="mt-3 text-[40px] font-medium leading-[48px] tracking-[-0.02em] text-ink">Speak any language.</h1>
-                <p className="text-[40px] font-medium leading-[48px] tracking-[-0.02em] text-subtle">Buy from any shop.</p>
-              </>
-            )}
+                <span className="flex-1 text-left">Start a sale</span>
+                <span className="sig-dot" aria-hidden />
+              </button>
+            </div>
           </div>
 
-          <button
-            onClick={toggleRecord}
-            disabled={starting}
-            aria-label="Start a sale"
-            className="press mt-7 rounded-full transition-transform hover:scale-[1.02]"
-          >
-            <Orb state={listeningNow ? "listening" : "idle"} level={level} size={164} />
-          </button>
-
-          <div className="mt-7 flex flex-col items-center gap-3">
-            <button onClick={toggleRecord} disabled={starting} className={`${btnPrimary} h-14 min-w-[240px] px-7 text-base`}>
-              {starting ? <Loader2 className="size-5 animate-spin" /> : <Mic className="size-5" aria-hidden />}
-              Start a sale
-            </button>
+          {/* the dock: what it speaks, who it translates between, how it works */}
+          <div className="grid w-full shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-4">
+            <p className="flex items-center gap-2 justify-self-start text-[13px] font-medium text-muted">
+              <Languages className="size-4 text-accent" aria-hidden />
+              {LANGS.length} languages, tap yours or just speak
+            </p>
             <LangBridge customer={customerChoice} shop={merchantLang} onCustomer={changeCustomerLang} onShop={changeMerchantLang} />
+            <button
+              onClick={() => setHowOpen(true)}
+              className="press flex items-center gap-3 justify-self-end rounded-[18px] bg-white/90 py-2 pl-2 pr-3 text-left shadow-[inset_0_0_0_1px_var(--line),0_8px_24px_-14px_rgba(11,29,58,.18)]"
+            >
+              <span className="grid size-9 place-items-center rounded-xl bg-accent-soft text-accent" aria-hidden>
+                <Route className="size-[18px]" />
+              </span>
+              <span className="flex flex-col">
+                <span className="text-sm font-semibold leading-5 text-ink">How a sale works</span>
+                <span className="text-xs leading-[18px] text-muted">4 steps, voice to UPI</span>
+              </span>
+              <ChevronRight className="size-[18px] text-subtle" aria-hidden />
+            </button>
           </div>
-
-          <button
-            onClick={() => setHowOpen(true)}
-            className="press absolute bottom-5 right-6 flex items-center gap-3 rounded-[18px] bg-white/90 py-2.5 pl-2.5 pr-3 text-left shadow-[inset_0_0_0_1px_var(--line),0_8px_24px_-14px_rgba(20,21,26,.18)]"
-          >
-            <span className="grid size-9 place-items-center rounded-xl bg-accent-soft text-accent" aria-hidden>
-              <Route className="size-[18px]" />
-            </span>
-            <span className="flex flex-col">
-              <span className="text-sm font-semibold leading-5 text-ink">How a sale works</span>
-              <span className="text-xs leading-[18px] text-muted">4 steps, voice to UPI</span>
-            </span>
-            <ChevronRight className="size-[18px] text-subtle" aria-hidden />
-          </button>
         </main>
 
         <Sheet open={howOpen} onClose={() => setHowOpen(false)} side="right" width={440} title="How a sale works">
@@ -446,6 +518,7 @@ export default function CounterPage() {
               )}
               <button onClick={nextCustomer} className={`${btnPrimary} mt-6 h-11 pl-5 pr-4 text-sm`}>
                 Next customer <ArrowRight className="size-4" aria-hidden />
+                <span className="sig-dot ml-1" aria-hidden />
               </button>
             </div>
           ) : (
@@ -570,8 +643,8 @@ export default function CounterPage() {
 }
 
 const HOW = [
-  { icon: Mic, title: "Customer speaks", body: "In any Indian language, or typed", by: "Sarvam", tile: "bg-[#f0edff] text-[#5b45d8]", anim: "icon-pulse" },
-  { icon: Sparkles, title: "Basket fills itself", body: "Out-of-stock items get flagged", by: "DeepSeek", tile: "bg-[#eaf0ff] text-[#3557d6]", anim: "icon-twinkle" },
+  { icon: Mic, title: "Customer speaks", body: "In any Indian language, or typed", by: "Sarvam", tile: "bg-[#eef2fe] text-[#4a63d8]", anim: "icon-pulse" },
+  { icon: Sparkles, title: "Basket fills itself", body: "Out-of-stock items get flagged", by: "TarangAI", tile: "bg-[#e6f6fb] text-[#2f8fc4]", anim: "icon-twinkle" },
   { icon: ShoppingBasket, title: "Shopkeeper packs", body: "Order is read out in their language", by: "Sarvam", tile: "bg-warn-soft text-warn", anim: "icon-bob" },
   { icon: QrCode, title: "Customer pays by UPI", body: "QR for the exact total", by: "Cashfree", tile: "bg-good-soft text-good", anim: "" },
 ];

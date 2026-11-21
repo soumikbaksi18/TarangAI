@@ -8,9 +8,9 @@ import { api } from "@/lib/api";
 import type { Status } from "@/lib/types";
 
 const NAV = [
-  { href: "/", label: "Counter", icon: Mic },
-  { href: "/merchant", label: "Shopkeeper", icon: Store },
-  { href: "/inventory", label: "Inventory", icon: Package },
+  { href: "/app", label: "Counter", icon: Mic },
+  { href: "/app/merchant", label: "Shopkeeper", icon: Store },
+  { href: "/app/inventory", label: "Inventory", icon: Package },
 ];
 
 export function Logo() {
@@ -111,7 +111,7 @@ export function Sidebar() {
               ) : (
                 <>
                   <Dot on={!!status?.integrations.sarvam} label="Sarvam voice" off="Off" />
-                  <Dot on={!!status?.integrations.deepseek} label="DeepSeek brain" off="Rules" />
+                  <Dot on={!!status?.integrations.deepseek} label="AI brain" off="Rules" />
                   <Dot
                     on={!!status?.integrations.cashfree}
                     label={`Cashfree${status?.integrations.cashfree ? ` · ${status.integrations.cashfree_env}` : ""}`}

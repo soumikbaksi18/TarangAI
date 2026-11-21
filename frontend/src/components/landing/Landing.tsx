@@ -1,0 +1,665 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useRef } from "react";
+import "./landing.css";
+
+/** Hero grid: the languages Tarang speaks, each in its own script. */
+const HERO_LANGS = [
+  { native: "हिन्दी", name: "Hindi" },
+  { native: "தமிழ்", name: "Tamil" },
+  { native: "ಕನ್ನಡ", name: "Kannada" },
+  { native: "తెలుగు", name: "Telugu" },
+  { native: "বাংলা", name: "Bengali" },
+  { native: "मराठी", name: "Marathi" },
+  { native: "ગુજરાતી", name: "Gujarati" },
+  { native: "മലയാളം", name: "Malayalam" },
+];
+
+const ALL_LANGS = [
+  { native: "English", greet: "Hello", name: "English" },
+  { native: "हिन्दी", greet: "नमस्ते", name: "Hindi" },
+  { native: "தமிழ்", greet: "வணக்கம்", name: "Tamil" },
+  { native: "ಕನ್ನಡ", greet: "ನಮಸ್ಕಾರ", name: "Kannada" },
+  { native: "తెలుగు", greet: "నమస్కారం", name: "Telugu" },
+  { native: "বাংলা", greet: "নমস্কার", name: "Bengali" },
+  { native: "मराठी", greet: "नमस्कार", name: "Marathi" },
+  { native: "ગુજરાતી", greet: "નમસ્તે", name: "Gujarati" },
+  { native: "മലയാളം", greet: "നമസ്കാരം", name: "Malayalam" },
+  { native: "ਪੰਜਾਬੀ", greet: "ਸਤ ਸ੍ਰੀ ਅਕਾਲ", name: "Punjabi" },
+  { native: "ଓଡ଼ିଆ", greet: "ନମସ୍କାର", name: "Odia" },
+];
+
+const STEPS = [
+  { n: "01", title: "Customer speaks", body: "In their own language, or types it. No app, no sign-up.", by: "Sarvam speech" },
+  { n: "02", title: "Basket fills itself", body: "Items are matched to your stock. Out-of-stock lines get flagged before you pack.", by: "TarangAI" },
+  { n: "03", title: "Shopkeeper packs", body: "The order is read out in your language, line by line, with quantities.", by: "Sarvam voice" },
+  { n: "04", title: "Customer pays by UPI", body: "A QR for the exact total. The counter turns green when the money lands.", by: "Cashfree" },
+];
+
+const MERCHANT = [
+  { title: "Hear orders in your language", body: "A Tamil customer, a Kannada shopkeeper. Each hears the other in their own tongue." },
+  { title: "Your stock, your prices", body: "Edit items and prices from the inventory screen. Tarang only sells what you have." },
+  { title: "One screen or two", body: "Run everything on the counter display, or pack from your own phone." },
+  { title: "Exact totals, every time", body: "No mental maths at rush hour. Every line and the total are on screen before payment." },
+];
+
+const TRUST = [
+  { title: "Money goes to your UPI", body: "Payments are collected through Cashfree and settle to the shop, not to us." },
+  { title: "No customer accounts", body: "Customers never sign up or share a phone number to buy." },
+  { title: "You approve every sale", body: "Nothing is charged until the shopkeeper sends the order to payment." },
+];
+
+const KEYS = [
+  { q: 0, tip: 0.3, half: 0.34, soft: 0.22 },
+  { q: 0.03, tip: 0.45, half: 0.38, soft: 0.26 },
+  { q: 0.08, tip: 0.65, half: 0.38, soft: 0.22 },
+  { q: 0.18, tip: 0.8, half: 0.38, soft: 0.22 },
+  { q: 0.4, tip: 0.95, half: 0.38, soft: 0.19 },
+  { q: 0.66, tip: 1.05, half: 0.46, soft: 0.16 },
+  { q: 0.87, tip: 1.05, half: 0.66, soft: 0.13 },
+  { q: 1.15, tip: 1.1, half: 0.9, soft: 0.1 },
+  { q: 1.43, tip: 1.3, half: 1.6, soft: 0.1 },
+  { q: 1.8, tip: 2.4, half: 3.0, soft: 0.1 },
+];
+
+type Char = { el: HTMLElement; i: number; n: number; hl: boolean };
+
+function lerp(a: number, b: number, t: number) {
+  return a + (b - a) * t;
+}
+
+function smoothstep(t: number) {
+  const x = Math.min(1, Math.max(0, t));
+  return x * x * (3 - 2 * x);
+}
+
+function hexRgb(hex: string) {
+  const h = hex.replace("#", "");
+  return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)] as const;
+}
+
+function mixHex(a: string, b: string, t: number) {
+  const A = hexRgb(a);
+  const B = hexRgb(b);
+  const u = smoothstep(t);
+  return [
+    Math.round(lerp(A[0], B[0], u)),
+    Math.round(lerp(A[1], B[1], u)),
+    Math.round(lerp(A[2], B[2], u)),
+  ] as const;
+}
+
+function rgba(rgb: readonly [number, number, number], a: number) {
+  return `rgba(${rgb[0]},${rgb[1]},${rgb[2]},${a})`;
+}
+
+function sampleKeys(q: number) {
+  if (q <= KEYS[0].q) return { tip: KEYS[0].tip, half: KEYS[0].half, soft: KEYS[0].soft };
+  if (q >= KEYS[KEYS.length - 1].q) {
+    const k = KEYS[KEYS.length - 1];
+    return { tip: k.tip, half: k.half, soft: k.soft };
+  }
+  for (let i = 0; i < KEYS.length - 1; i++) {
+    const a = KEYS[i];
+    const b = KEYS[i + 1];
+    if (q >= a.q && q <= b.q) {
+      const t = (q - a.q) / (b.q - a.q);
+      return {
+        tip: lerp(a.tip, b.tip, t),
+        half: lerp(a.half, b.half, t),
+        soft: lerp(a.soft, b.soft, t),
+      };
+    }
+  }
+  return { tip: KEYS[0].tip, half: KEYS[0].half, soft: KEYS[0].soft };
+}
+
+function distToSegment(px: number, py: number, ax: number, ay: number, bx: number, by: number) {
+  const dx = bx - ax;
+  const dy = by - ay;
+  const len2 = dx * dx + dy * dy || 1e-9;
+  let t = ((px - ax) * dx + (py - ay) * dy) / len2;
+  t = Math.max(0, Math.min(1, t));
+  const qx = ax + t * dx;
+  const qy = ay + t * dy;
+  return Math.hypot(px - qx, py - qy);
+}
+
+function splitLetters(root: HTMLElement): Char[] {
+  // React Strict Mode remounts effects without resetting DOM — never nest a second split.
+  const existing = [...root.querySelectorAll<HTMLElement>(".c")];
+  if (existing.length) {
+    for (const el of existing) {
+      if (el.querySelector(".c")) {
+        el.style.opacity = "";
+        el.style.filter = "";
+        el.style.color = "";
+      }
+    }
+    const leaves = existing.filter((el) => !el.querySelector(".c"));
+    const n = leaves.length || 1;
+    return leaves.map((el, i) => ({ el, i, n, hl: !!el.closest(".hl") }));
+  }
+
+  const chars: Char[] = [];
+  const walk = (node: Node, hl: boolean) => {
+    if (node.nodeType === Node.TEXT_NODE) {
+      const text = node.textContent ?? "";
+      if (!text) return;
+      const frag = document.createDocumentFragment();
+      const words = text.split(/(\s+)/);
+      for (const part of words) {
+        if (!part) continue;
+        if (/^\s+$/.test(part)) {
+          frag.appendChild(document.createTextNode(part));
+          continue;
+        }
+        const w = document.createElement("span");
+        w.className = "w";
+        for (const ch of part) {
+          const s = document.createElement("span");
+          s.className = "c";
+          s.textContent = ch;
+          w.appendChild(s);
+          chars.push({ el: s, i: 0, n: 0, hl });
+        }
+        frag.appendChild(w);
+      }
+      node.parentNode?.replaceChild(frag, node);
+      return;
+    }
+    if (node.nodeType !== Node.ELEMENT_NODE) return;
+    const el = node as HTMLElement;
+    if (el.tagName === "BR") return;
+    const nextHl = hl || el.classList.contains("hl");
+    [...el.childNodes].forEach((c) => walk(c, nextHl));
+  };
+  walk(root, false);
+  const n = chars.length || 1;
+  chars.forEach((c, i) => {
+    c.i = i;
+    c.n = n;
+  });
+  return chars;
+}
+
+function paint(
+  chars: Char[],
+  p: number,
+  spread: number,
+  final: string,
+  accent: string,
+  ghost: string,
+  floor = 0,
+) {
+  const g = hexRgb(ghost);
+  const a = hexRgb(accent);
+  const f = hexRgb(final);
+  const fa = hexRgb("#5b7cf0");
+  for (const c of chars) {
+    const t = Math.min(1, Math.max(0, (p * (1 + spread) - c.i / c.n) / spread));
+    let op = 0;
+    let blur = 8;
+    let rgb = g;
+    if (t <= 0) {
+      op = 0;
+      blur = 8;
+      rgb = g;
+    } else if (t < 0.35) {
+      const u = t / 0.35;
+      op = u;
+      blur = lerp(8, 1.5, u);
+      rgb = g;
+    } else if (t < 0.7) {
+      const u = (t - 0.35) / 0.35;
+      op = 1;
+      blur = lerp(1.5, 0, u);
+      rgb = [Math.round(lerp(g[0], a[0], u)), Math.round(lerp(g[1], a[1], u)), Math.round(lerp(g[2], a[2], u))];
+    } else {
+      const u = (t - 0.7) / 0.3;
+      op = 1;
+      blur = 0;
+      const end = c.hl ? fa : f;
+      rgb = [Math.round(lerp(a[0], end[0], u)), Math.round(lerp(a[1], end[1], u)), Math.round(lerp(a[2], end[2], u))];
+    }
+    c.el.style.opacity = String(Math.max(floor, op));
+    c.el.style.color = rgba(rgb, 1);
+    c.el.style.filter = blur > 0.05 ? `blur(${blur}px)` : "none";
+  }
+}
+
+function Chevron({ size = 12 }: { size?: number }) {
+  return (
+    <svg viewBox="0 0 12 12" width={size} height={size} aria-hidden>
+      <path d="M4.5 2.5 8 6l-3.5 3.5" fill="none" stroke="#0b1d3a" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+function DemoBtn({ className = "", label = "Get a demo" }: { className?: string; label?: string }) {
+  return (
+    <Link href="/app" className={`btn ${className}`.trim()}>
+      <span className="lbl">{label}</span>
+      <span className="dot" aria-hidden>
+        <Chevron />
+      </span>
+    </Link>
+  );
+}
+
+export function Landing() {
+  const rootRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!root) return;
+
+    const canvas = root.querySelector<HTMLCanvasElement>("#bg");
+    const nav = root.querySelector<HTMLElement>("#nav");
+    const h1 = root.querySelector<HTMLElement>("#h1");
+    const stmt = root.querySelector<HTMLElement>("#stmt");
+    const h2 = root.querySelector<HTMLElement>("#h2");
+    const row = root.querySelector<HTMLElement>("#row");
+    const split = root.querySelector<HTMLElement>("#split");
+    if (!canvas || !nav || !h1 || !stmt || !h2 || !row || !split) return;
+
+    const ctx = canvas.getContext("2d", { willReadFrequently: true });
+    if (!ctx) return;
+
+    const CW = 96;
+    const CH = 60;
+    const img = ctx.createImageData(CW, CH);
+
+    // Snapshot HTML so React Strict Mode cleanup can restore a clean tree.
+    const snap = new Map<HTMLElement, string>([
+      [h1, h1.innerHTML],
+      [stmt, stmt.innerHTML],
+      [h2, h2.innerHTML],
+    ]);
+
+    const h1Chars = splitLetters(h1);
+    const stmtChars = splitLetters(stmt);
+    const h2Chars = splitLetters(h2);
+    paint(h1Chars, 0, 0.35, "#0b1d3a", "#3f7cff", "#ffffff");
+    paint(stmtChars, 0, 0.16, "#0b1d3a", "#3f7cff", "#7f9cc4", 0.22);
+    paint(h2Chars, 0, 0.35, "#ffffff", "#8fe6f4", "#5c6f92");
+
+    let tip = -0.3;
+    let half = 0.3;
+    let soft = 0.1;
+    let tipT = tip;
+    let halfT = half;
+    let softT = soft;
+    let introDone = false;
+    const t0 = performance.now();
+    let raf = 0;
+    const state = { alive: true };
+
+    const edge: { x: number; y: number }[] = new Array(48);
+
+    function signedDist(px: number, py: number, tipV: number, halfV: number) {
+      const aspect = innerWidth / innerHeight;
+      let best = 1e9;
+      for (let i = 0; i < 47; i++) {
+        const a = edge[i];
+        const b = edge[i + 1];
+        best = Math.min(best, distToSegment(px, py, a.x, a.y, b.x, b.y));
+      }
+      const inside = py < tipV && px < halfV * aspect * Math.pow(Math.max(0, 1 - py / tipV), 0.72);
+      return inside ? -best : best;
+    }
+
+    function rebuildEdge(tipV: number, halfV: number) {
+      const aspect = innerWidth / innerHeight;
+      for (let i = 0; i < 48; i++) {
+        const yy = -0.3 + ((tipV - -0.3) * i) / 47;
+        const CX = halfV * aspect * Math.pow(Math.max(0, 1 - yy / tipV), 0.72);
+        edge[i] = { x: CX, y: yy };
+      }
+    }
+
+    function drawBowl(now: number) {
+      const driftTip = Math.sin(now * 0.00033 + 1.3) * 0.02;
+      const driftHalf = Math.sin(now * 0.0005) * 0.015;
+      const tipV = tip + driftTip;
+      const halfV = half + driftHalf;
+      rebuildEdge(tipV, halfV);
+      const RND = 0.25;
+      const aspect = innerWidth / innerHeight;
+      const data = img.data;
+
+      for (let y = 0; y < CH; y++) {
+        const py = y / (CH - 1);
+        for (let x = 0; x < CW; x++) {
+          const nx = x / (CW - 1);
+          const px = Math.abs(nx - 0.5) * aspect;
+          const sd = signedDist(px, py, tipV, halfV) - RND;
+          const g = 1 - smoothstep((sd + soft) / (2 * soft));
+          let rgb: readonly [number, number, number];
+          if (g < 0.38) rgb = mixHex("#ffffff", "#d2daff", g / 0.38);
+          else rgb = mixHex("#d2daff", "#8fd5f1", (g - 0.38) / 0.62);
+          const i = (y * CW + x) * 4;
+          data[i] = rgb[0];
+          data[i + 1] = rgb[1];
+          data[i + 2] = rgb[2];
+          data[i + 3] = 255;
+        }
+      }
+      ctx!.putImageData(img, 0, 0);
+    }
+
+    function onScroll() {
+      const q = scrollY / innerHeight;
+      const sampled = sampleKeys(q);
+      tipT = sampled.tip;
+      halfT = sampled.half;
+      softT = sampled.soft;
+
+      const s = Math.min(1, Math.max(0, (q - 0.5) / 0.6));
+      const rise = 0.205 * (1 - s) * (1 - s) * innerHeight;
+      stmt!.style.transform = `translateY(${rise}px)`;
+      const p = Math.min(1, Math.max(0, (q - 0.4) / 1.15));
+      paint(stmtChars, p, 0.16, "#0b1d3a", "#3f7cff", "#7f9cc4", 0.22);
+      nav!.classList.toggle("on", q > 0.5);
+
+      const splitTop = split!.getBoundingClientRect().top;
+      const p2 = Math.min(1, Math.max(0, (0.8 - splitTop / innerHeight) / 0.65));
+      paint(h2Chars, p2, 0.35, "#ffffff", "#8fe6f4", "#5c6f92");
+      row!.classList.toggle("on", p2 > 0.92);
+    }
+
+    // Sections below the fold: reveal once, as they arrive
+    const io = new IntersectionObserver(
+      (entries) =>
+        entries.forEach((e) => {
+          if (e.isIntersecting) {
+            e.target.classList.add("in");
+            io.unobserve(e.target);
+          }
+        }),
+      { rootMargin: "0px 0px -12% 0px" },
+    );
+    root.querySelectorAll(".reveal").forEach((el) => io.observe(el));
+
+    function loop(now: number) {
+      if (!state.alive) return;
+      try {
+        const elapsed = now - t0;
+
+        if (!introDone) {
+          if (elapsed < 250) {
+            tip = -0.3;
+            half = 0.3;
+            soft = 0.1;
+          } else if (elapsed < 250 + 1050) {
+            const u = smoothstep((elapsed - 250) / 1050);
+            const rest = sampleKeys(0);
+            tip = lerp(-0.3, rest.tip, u);
+            half = lerp(0.3, rest.half, u);
+            soft = lerp(0.1, rest.soft, u);
+          } else {
+            introDone = true;
+            const rest = sampleKeys(scrollY / innerHeight);
+            tip = rest.tip;
+            half = rest.half;
+            soft = rest.soft;
+            tipT = tip;
+            halfT = half;
+            softT = soft;
+          }
+        } else {
+          tip += (tipT - tip) * 0.12;
+          half += (halfT - half) * 0.12;
+          soft += (softT - soft) * 0.12;
+        }
+
+        const hp = Math.min(1, Math.max(0, (elapsed - 180) / 1250));
+        paint(h1Chars, hp, 0.35, "#0b1d3a", "#3f7cff", "#ffffff");
+
+        drawBowl(now);
+        onScroll();
+      } catch (err) {
+        console.error("TarangAI landing loop", err);
+      }
+      if (state.alive) raf = requestAnimationFrame(loop);
+    }
+
+    const onScrollPassive = () => onScroll();
+    const onResize = () => onScroll();
+
+    root.classList.remove("ready");
+    void root.offsetWidth;
+    root.classList.add("ready");
+    raf = requestAnimationFrame(loop);
+    onScroll();
+
+    window.addEventListener("scroll", onScrollPassive, { passive: true });
+    window.addEventListener("resize", onResize);
+
+    return () => {
+      state.alive = false;
+      cancelAnimationFrame(raf);
+      window.removeEventListener("scroll", onScrollPassive);
+      window.removeEventListener("resize", onResize);
+      io.disconnect();
+      root.classList.remove("ready");
+      snap.forEach((html, el) => {
+        el.innerHTML = html;
+      });
+    };
+  }, []);
+
+  return (
+    <div className="ta-landing" ref={rootRef}>
+      <div className="atmo">
+        <canvas id="bg" width={96} height={60} />
+      </div>
+
+      <header className="nav" id="nav">
+        <Link href="/" className="brand" aria-label="TarangAI">
+          <svg viewBox="0 0 22 22" aria-hidden>
+            <circle cx="11" cy="11" r="11" fill="#5b7cf0" />
+            <path
+              d="M5 10.2c2.3-1.6 4.7-1.6 7 0s4.7 1.6 7 0"
+              fill="none"
+              stroke="#fff"
+              strokeWidth="1.8"
+              strokeLinecap="round"
+            />
+            <path
+              d="M5 14.2c2.3-1.6 4.7-1.6 7 0s4.7 1.6 7 0"
+              fill="none"
+              stroke="#fff"
+              strokeWidth="1.8"
+              strokeLinecap="round"
+            />
+          </svg>
+          TarangAI
+        </Link>
+
+        <nav className="navlinks" aria-label="Primary">
+          <a href="#product">Product</a>
+          <a href="#languages">Languages</a>
+          <a href="#merchants">Merchants</a>
+          <a href="#security">Security</a>
+          <a href="#resources">Resources</a>
+        </nav>
+
+        <div className="nav-right">
+          <Link href="/app" className="login">
+            Login
+          </Link>
+          <div className="navcta">
+            <DemoBtn />
+          </div>
+        </div>
+      </header>
+
+      <main>
+        <section className="hero" id="hero">
+          <h1 id="h1">
+            Meet <span className="hl">Tarang</span>, your AI teammate
+            <br />
+            for every kirana counter
+          </h1>
+          <p className="trust fade-up">Talks to customers in 11 Indian languages</p>
+          <div className="hero-cta fade-up">
+            <DemoBtn className="lg" label="Try the counter" />
+          </div>
+
+          <div className="logos" aria-label="Languages Tarang speaks">
+            {HERO_LANGS.map((l) => (
+              <span key={l.name} className="fade-up" title={l.name}>
+                {l.native}
+              </span>
+            ))}
+          </div>
+        </section>
+
+        <section className="statement" id="statement">
+          <div className="pin">
+            <p id="stmt">
+              Tarang is an AI teammate
+              <br /> that listens in any language, fills the basket,
+              <br /> hands off to the shopkeeper, translates back
+              <br /> and collects UPI so a kirana never misses a sale
+            </p>
+          </div>
+        </section>
+
+        <section className="split" id="split">
+          <div className="l">
+            <h2 id="h2">
+              AI teammate that sells
+              <br />
+              like you speak
+            </h2>
+            <div id="row">
+              <h3>Kirana operators</h3>
+              <p>
+                <strong>Hear every customer. Bill in your language. Collect on UPI.</strong> Tarang runs speech,
+                translation, inventory match, and checkout — so your counter stays focused on packing and people.
+              </p>
+            </div>
+          </div>
+          <div className="r">
+            <div className="mock" aria-label="Example sale on the counter screen">
+              <div className="bubble cust" lang="ta">
+                <span className="who">Customer · தமிழ்</span>
+                ரெண்டு கிலோ தக்காளி, ஒரு பால், ஒரு கிலோ அரிசி
+              </div>
+              <div className="bubble shop" lang="kn">
+                <span className="who">Shopkeeper hears · ಕನ್ನಡ</span>
+                ಎರಡು ಕಿಲೋ ಟೊಮ್ಯಾಟೊ, ಒಂದು ಹಾಲು, ಒಂದು ಕಿಲೋ ಅಕ್ಕಿ
+              </div>
+              <div className="basket">
+                {[
+                  ["VEG001", "Tomato", "2 kg", "₹80"],
+                  ["DRY001", "Milk", "1 packet", "₹30"],
+                  ["STP001", "Sona Masoori Rice", "1 kg", "₹60"],
+                ].map(([sku, name, qty, price]) => (
+                  <div className="line" key={sku}>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={`/products/${sku}.jpg`} alt="" />
+                    <span className="nm">
+                      {name}
+                      <small>{qty}</small>
+                    </span>
+                    <span className="pr">{price}</span>
+                  </div>
+                ))}
+                <div className="total">
+                  <span>Total</span>
+                  <strong>₹170</strong>
+                </div>
+                <div className="paid">
+                  <span className="tick" aria-hidden />
+                  Paid by UPI
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <div className="below">
+          <section className="sec" id="product">
+            <p className="eyebrow reveal">How a sale works</p>
+            <h2 className="reveal">From a spoken order to a UPI payment, in four steps</h2>
+            <ol className="steps">
+              {STEPS.map((st, i) => (
+                <li key={st.n} className="reveal" style={{ transitionDelay: `${i * 80}ms` }}>
+                  <span className="n">{st.n}</span>
+                  <h3>{st.title}</h3>
+                  <p>{st.body}</p>
+                  <span className="by">{st.by}</span>
+                </li>
+              ))}
+            </ol>
+          </section>
+
+          <section className="sec" id="languages">
+            <p className="eyebrow reveal">Languages</p>
+            <h2 className="reveal">Your customer speaks one language. You hear yours.</h2>
+            <ul className="langs">
+              {ALL_LANGS.map((l, i) => (
+                <li key={l.name} className="reveal" style={{ transitionDelay: `${i * 40}ms` }}>
+                  <span className="g">{l.greet}</span>
+                  <span className="nm">
+                    {l.native}
+                    {l.native !== l.name && <small>{l.name}</small>}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </section>
+
+          <section className="sec" id="merchants">
+            <p className="eyebrow reveal">For shopkeepers</p>
+            <h2 className="reveal">Built for the busiest counter on the street</h2>
+            <div className="cards">
+              {MERCHANT.map((m, i) => (
+                <div key={m.title} className="card reveal" style={{ transitionDelay: `${i * 70}ms` }}>
+                  <h3>{m.title}</h3>
+                  <p>{m.body}</p>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          <section className="sec" id="security">
+            <p className="eyebrow reveal">Payments and privacy</p>
+            <h2 className="reveal">The shop stays in control of the money</h2>
+            <div className="cards three">
+              {TRUST.map((m, i) => (
+                <div key={m.title} className="card reveal" style={{ transitionDelay: `${i * 70}ms` }}>
+                  <h3>{m.title}</h3>
+                  <p>{m.body}</p>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          <section className="cta-band reveal" id="resources">
+            <h2>Open the counter and say what you need</h2>
+            <p>Runs in the browser on a 7-inch counter display, a tablet, or a laptop.</p>
+            <div className="cta-links">
+              <DemoBtn className="lg" label="Try the counter" />
+              <Link href="/app/merchant" className="ghost">
+                Shopkeeper screen
+              </Link>
+              <Link href="/app/inventory" className="ghost">
+                Inventory
+              </Link>
+            </div>
+          </section>
+
+          <footer className="foot">
+            <span>© 2026 TarangAI</span>
+            <span>Speech by Sarvam · Payments by Cashfree</span>
+          </footer>
+        </div>
+      </main>
+    </div>
+  );
+}

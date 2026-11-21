@@ -212,7 +212,7 @@ function RailItem({
       onClick={onClick}
       aria-current={on ? "true" : undefined}
       className={`press flex h-9 shrink-0 items-center gap-2.5 rounded-xl px-3 text-left text-sm ${
-        on ? "bg-surface font-semibold text-ink shadow-[0_0_0_1px_var(--line),0_4px_12px_-8px_rgba(20,21,26,.25)]" : "font-medium text-muted active:bg-white/60"
+        on ? "bg-surface font-semibold text-ink shadow-[0_0_0_1px_var(--line),0_4px_12px_-8px_rgba(11,29,58,.25)]" : "font-medium text-muted active:bg-white/60"
       }`}
     >
       <Icon className={`size-4 shrink-0 ${on ? "text-accent" : toneText}`} aria-hidden />
@@ -228,7 +228,7 @@ function ItemCard({ item: i }: { item: InventoryItem }) {
   const out = !i.in_stock;
   const low = isLow(i);
   return (
-    <li className="flex flex-col rounded-2xl bg-surface p-2 shadow-[0_0_0_1px_var(--line),0_8px_20px_-16px_rgba(20,21,26,.3)]">
+    <li className="flex flex-col rounded-2xl bg-surface p-2 shadow-[0_0_0_1px_var(--line),0_8px_20px_-16px_rgba(11,29,58,.3)]">
       <div className={`relative aspect-[4/3] overflow-hidden rounded-xl ${fit === "contain" ? "bg-[#F6F6F9]" : "bg-surface-2"}`}>
         {src ? (
           <Image

@@ -12,22 +12,22 @@ import type { Status } from "@/lib/types";
 import { usePersistent } from "@/lib/usePersistent";
 
 const NAV = [
-  { href: "/", label: "Counter", hint: "Customer screen", icon: Mic },
-  { href: "/merchant", label: "Shopkeeper", hint: "Pack and collect", icon: Store },
-  { href: "/inventory", label: "Inventory", hint: "Items and prices", icon: Package },
+  { href: "/app", label: "Counter", hint: "Customer screen", icon: Mic },
+  { href: "/app/merchant", label: "Shopkeeper", hint: "Pack and collect", icon: Store },
+  { href: "/app/inventory", label: "Inventory", hint: "Items and prices", icon: Package },
 ];
 
-/** Brand mark: three bars of a sound wave (tarang), then a heavy wordmark. Pure ink, no tile. */
+/** Brand mark, same as the landing page: two waves (tarang) in a periwinkle disc, then the wordmark. */
 export function Logo({ compact = false }: { compact?: boolean }) {
   return (
-    <div className="flex items-center gap-[7px] text-ink" aria-label="TarangAI" role="img">
-      <svg viewBox="0 0 17 20" className="h-[19px] w-auto shrink-0" fill="currentColor" aria-hidden>
-        <rect x="0" y="6" width="4" height="8" />
-        <rect x="6.5" y="0" width="4" height="20" />
-        <rect x="13" y="3.5" width="4" height="13" />
+    <div className="flex items-center gap-[9px] text-ink" aria-label="TarangAI" role="img">
+      <svg viewBox="0 0 22 22" className="size-[24px] shrink-0" aria-hidden>
+        <circle cx="11" cy="11" r="11" fill="#5b7cf0" />
+        <path d="M5 10.2c2.3-1.6 4.7-1.6 7 0s4.7 1.6 7 0" fill="none" stroke="#fff" strokeWidth="1.8" strokeLinecap="round" />
+        <path d="M5 14.2c2.3-1.6 4.7-1.6 7 0s4.7 1.6 7 0" fill="none" stroke="#fff" strokeWidth="1.8" strokeLinecap="round" />
       </svg>
       {!compact && (
-        <span className="text-[22px] font-bold leading-none tracking-[-0.035em]" aria-hidden>
+        <span className="text-[19px] font-medium leading-none tracking-[-0.025em]" aria-hidden>
           TarangAI
         </span>
       )}
@@ -56,8 +56,10 @@ export function TopBar({ center, actions }: { center?: React.ReactNode; actions?
 
   return (
     <>
-      <header className="relative z-20 flex h-16 shrink-0 items-center gap-3 px-8">
-        <Logo />
+      <header className="relative z-20 mx-4 mt-3 flex h-[56px] shrink-0 items-center gap-3 rounded-full bg-white/30 pl-5 pr-2 shadow-[inset_0_0_0_1px_rgba(255,255,255,.55),0_8px_24px_-20px_rgba(11,29,58,.25)] backdrop-blur-md">
+        <Link href="/" aria-label="TarangAI home">
+          <Logo />
+        </Link>
         <div className="flex min-w-0 flex-1 items-center justify-center">{center}</div>
         <div className="flex shrink-0 items-center gap-2">
           {actions}
@@ -138,8 +140,8 @@ function MenuSheet({
       >
         <MonitorSmartphone className="size-5 text-accent" aria-hidden />
         <span className="flex-1">
-          <span className="block text-[15px] font-medium leading-tight">7-inch preview</span>
-          <span className="block text-xs text-muted">Show the exact 1024 × 600 counter screen</span>
+          <span className="block text-[15px] font-medium leading-tight">7-inch device frame</span>
+          <span className="block text-xs text-muted">Desktop mockup at 1024 × 600 (default on)</span>
         </span>
         <span className={`h-7 w-12 shrink-0 rounded-full p-1 transition ${preview ? "bg-ink" : "bg-surface-3"}`}>
           <span className={`block size-5 rounded-full bg-white shadow transition ${preview ? "translate-x-5" : ""}`} />
@@ -153,7 +155,7 @@ function MenuSheet({
         ) : (
           <>
             <Dot on={!!status?.integrations.sarvam} label="Sarvam voice" off="Off" />
-            <Dot on={!!status?.integrations.deepseek} label="DeepSeek brain" off="Rules" />
+            <Dot on={!!status?.integrations.deepseek} label="AI brain" off="Rules" />
             <Dot
               on={!!status?.integrations.cashfree}
               label={`Cashfree${status?.integrations.cashfree ? ` · ${status.integrations.cashfree_env}` : ""}`}

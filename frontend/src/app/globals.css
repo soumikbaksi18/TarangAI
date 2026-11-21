@@ -1,26 +1,548 @@
 @import "tailwindcss";
 
+/* =====================================================================
+   TarangAI design system: "Daylight Prism"
+   Clean white surfaces on a cool canvas, ink-black actions, and soft
+   spectrum light (lavender → periwinkle → sky → cyan) for the AI moments.
+   ===================================================================== */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  /* surfaces */
+  --canvas: #fbfbfd;
+  --surface: #ffffff;
+  --surface-2: #f4f4f8;
+  --surface-3: #eceef3;
+
+  /* text */
+  --ink: #14151a;
+  --foreground: #1c1d24;
+  --muted: #5e6270;
+  --subtle: #868b9c;
+
+  /* lines */
+  --line: #e7e8ee;
+  --line-strong: #d9dae2;
+
+  /* brand + status */
+  --accent: #5b4fe0;
+  --accent-soft: #ecebfe;
+  --good: #1b7a43;
+  --good-soft: #e9f7ef;
+  --bad: #e0464c;
+  --bad-soft: #fdeced;
+  --warn: #9a5508;
+  --warn-soft: #fff3e3;
+
+  /* spectrum light (from the prism) */
+  --lav: #c7b6eb;
+  --peri: #aec2ff;
+  --sky: #96c0f6;
+  --cyan: #a9e4f5;
+  --spectrum: #7a5cff, #2e86ff, #16c5e6, #19cb87, #ffb020, #ff5ca8, #7a5cff;
+
+  --shadow-card: inset 0 0 0 1px var(--line), 0 8px 24px -14px rgba(20, 21, 26, 0.18);
+  --shadow-pop: 0 0 0 1px var(--line), 0 16px 40px -10px rgba(20, 21, 26, 0.2);
 }
 
 @theme inline {
-  --color-background: var(--background);
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-surface-3: var(--surface-3);
+  --color-ink: var(--ink);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
+  --color-muted: var(--muted);
+  --color-subtle: var(--subtle);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-accent: var(--accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-good: var(--good);
+  --color-good-soft: var(--good-soft);
+  --color-bad: var(--bad);
+  --color-bad-soft: var(--bad-soft);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+  --color-lav: var(--lav);
+  --color-peri: var(--peri);
+  --color-sky: var(--sky);
+  --color-cyan: var(--cyan);
+  --shadow-card: var(--shadow-card);
+  --shadow-pop: var(--shadow-pop);
+  --font-sans: var(--font-hanken), var(--font-deva), var(--font-knda), var(--font-taml), var(--font-telu), var(--font-gujr),
+    var(--font-beng), var(--font-mlym), var(--font-guru), var(--font-orya), "Nirmala UI", system-ui, sans-serif;
   --font-mono: var(--font-geist-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+html,
+body {
+  background: var(--canvas);
+  color: var(--foreground);
+}
+
+/* Kiosk / touch screen basics: no tap flash, no accidental text selection,
+   no rubber-band scrolling, no 300ms tap delay. Inputs stay selectable. */
+html {
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: none;
+}
+body {
+  font-family: var(--font-sans);
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+}
+input,
+textarea {
+  user-select: text;
+  -webkit-user-select: text;
+}
+button {
+  cursor: pointer;
+}
+::selection {
+  background: #d9deff;
+}
+
+/* ------------------------------------------------------------- canvas + flames */
+.app-bg {
+  background: var(--canvas);
+  isolation: isolate;
+}
+/* Light columns: five panes of soft colour fading down, split by white seams,
+   breathing slowly out of step. Pure gradients, cheap for a small ARM board. */
+.flames {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+.flames > span {
+  position: relative;
+  border-right: 1px solid rgba(255, 255, 255, 0.85);
+}
+.flames > span:last-child {
+  border-right: 0;
+}
+.flames > span::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to bottom, var(--t) 0%, rgba(251, 251, 253, 0) var(--h));
+  animation: shimmer 9s ease-in-out infinite;
+  animation-delay: var(--d);
+}
+.flames > span:nth-child(1) { --t: #e2d8ff; --h: 64%; --d: 0s; }
+.flames > span:nth-child(2) { --t: #d9deff; --h: 50%; --d: -2s; }
+.flames > span:nth-child(3) { --t: #edf0f8; --h: 32%; --d: -4s; }
+.flames > span:nth-child(4) { --t: #d5e6ff; --h: 56%; --d: -1s; }
+.flames > span:nth-child(5) { --t: #c9e2ff; --h: 72%; --d: -3s; }
+.flames::after {
+  /* keeps the middle calm so text stays crisp */
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(60% 46% at 50% 56%, rgba(251, 251, 253, 0.92), rgba(251, 251, 253, 0) 100%);
+}
+@keyframes shimmer {
+  50% { opacity: 0.62; }
+}
+
+/* ------------------------------------------------------------- surfaces */
+.glass {
+  background: rgba(255, 255, 255, 0.9);
+  box-shadow: var(--shadow-card);
+}
+/* the AI's own panel: white, with spectrum light rising from the bottom (Nexa's chat haze) */
+.haze {
+  background: rgba(255, 255, 255, 0.9);
+  box-shadow: var(--shadow-card);
+}
+/* subtle spectrum wash for the basket header */
+.wash {
+  background:
+    radial-gradient(80% 120% at 0% 0%, rgba(199, 182, 235, 0.35), transparent 60%),
+    radial-gradient(80% 120% at 100% 0%, rgba(169, 228, 245, 0.35), transparent 60%);
+}
+/* Prism's rainbow-edged pill */
+.spectrum-ring {
+  border: 1.5px solid transparent;
+  background:
+    linear-gradient(var(--surface), var(--surface)) padding-box,
+    conic-gradient(from 315deg, var(--spectrum)) border-box;
+}
+.spectrum-text {
+  background: linear-gradient(90deg, #7a5cff, #2e86ff 45%, #16c5e6);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* ------------------------------------------------------------- the orb (light) */
+.orb {
+  --level: 0;
+  position: relative;
+  width: var(--orb-size, 220px);
+  height: var(--orb-size, 220px);
+  border-radius: 9999px;
+  background: radial-gradient(circle at 50% 45%, #ffffff 0%, #f3f1ff 30%, #dfe4ff 58%, #c3d3fb 82%, #b7c8f6 100%);
+  box-shadow:
+    0 0 calc(40px + var(--level) * 80px) rgba(122, 140, 255, 0.45),
+    0 18px 50px -12px rgba(79, 91, 234, 0.45),
+    inset 0 -14px 40px rgba(122, 92, 255, 0.25),
+    inset 0 10px 30px rgba(255, 255, 255, 0.9);
+  transform: scale(calc(1 + var(--level) * 0.12));
+  will-change: transform;
+  transition:
+    transform 90ms linear,
+    box-shadow 200ms ease;
+  overflow: hidden;
+  isolation: isolate;
+}
+.orb::before {
+  /* the spectrum swirling inside the glass */
+  content: "";
+  position: absolute;
+  inset: -25%;
+  background: conic-gradient(
+    from 0deg,
+    transparent 0 10%,
+    rgba(122, 92, 255, 0.55) 18%,
+    transparent 30% 42%,
+    rgba(46, 134, 255, 0.5) 52%,
+    transparent 62% 72%,
+    rgba(22, 197, 230, 0.5) 82%,
+    transparent 92%
+  );
+  filter: blur(16px);
+  animation: orb-spin 10s linear infinite;
+  will-change: transform;
+}
+.orb::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  background:
+    radial-gradient(circle at 32% 24%, rgba(255, 255, 255, 0.95), transparent 30%),
+    radial-gradient(circle at 70% 82%, rgba(169, 228, 245, 0.6), transparent 40%);
+  border: 1px solid rgba(255, 255, 255, 0.9);
+}
+.orb .orb-swirl {
+  position: absolute;
+  inset: 12%;
+  border-radius: 9999px;
+  background: conic-gradient(from 90deg, transparent, rgba(199, 182, 235, 0.8), transparent 35%, rgba(150, 192, 246, 0.8), transparent 70%);
+  filter: blur(10px);
+  animation: orb-spin 7s linear infinite reverse;
+  will-change: transform;
+}
+.orb .orb-core {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 22%;
+  height: 22%;
+  transform: translate(-50%, -50%);
+  border-radius: 9999px;
+  background: radial-gradient(circle, #ffffff 0%, rgba(255, 255, 255, 0.85) 35%, transparent 70%);
+  animation: orb-breathe 3.2s ease-in-out infinite;
+}
+.orb[data-state="listening"]::before {
+  animation-duration: 3s;
+}
+.orb[data-state="thinking"]::before,
+.orb[data-state="thinking"] .orb-swirl {
+  animation-duration: 1.4s;
+}
+.orb[data-state="speaking"] {
+  animation: orb-talk 0.9s ease-in-out infinite;
+}
+.orb[data-state="paid"] {
+  filter: hue-rotate(-110deg) saturate(1.1);
+}
+
+@keyframes orb-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes orb-breathe {
+  0%,
+  100% {
+    opacity: 0.8;
+    transform: translate(-50%, -50%) scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1.45);
+  }
+}
+@keyframes orb-talk {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.05);
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+/* shader orb frame (see Orb.tsx) */
+.orb-shell {
+  box-shadow:
+    0 0 0 1px rgba(20, 21, 26, 0.06),
+    0 28px 60px -30px rgba(91, 79, 224, 0.6);
+  transition: box-shadow 0.3s;
 }
+.orb-shell[data-active="true"] {
+  box-shadow:
+    0 0 0 8px rgba(124, 132, 255, 0.1),
+    0 0 0 1px rgba(20, 21, 26, 0.06),
+    0 28px 60px -30px rgba(91, 79, 224, 0.7);
+}
+
+/* type-on greeting caret, listening dots */
+.caret {
+  display: inline-block;
+  width: 2px;
+  height: 1em;
+  margin-left: 2px;
+  vertical-align: -0.12em;
+  background: var(--accent);
+  animation: blink 1s steps(1) infinite;
+}
+@keyframes blink {
+  50% { opacity: 0; }
+}
+.dots i {
+  font-style: normal;
+  animation: dot 1.2s infinite;
+}
+.dots i:nth-child(2) { animation-delay: 0.2s; }
+.dots i:nth-child(3) { animation-delay: 0.4s; }
+@keyframes dot {
+  0%, 60%, 100% { opacity: 0.2; }
+  30% { opacity: 1; }
+}
+
+/* "How a sale works" teaser: the four step icons light up in turn */
+.mini-steps span {
+  animation: mini 6s ease-in-out infinite;
+}
+.mini-steps span:nth-child(2) { animation-delay: 1.5s; }
+.mini-steps span:nth-child(3) { animation-delay: 3s; }
+.mini-steps span:nth-child(4) { animation-delay: 4.5s; }
+@keyframes mini {
+  0%, 18% { background: #ecebfe; color: #4b45d6; transform: translateY(-2px); }
+  28%, 100% { background: var(--surface-2); color: var(--muted); transform: none; }
+}
+.icon-pulse { animation: i-pulse 1.8s ease-in-out infinite; }
+.icon-twinkle { animation: i-twinkle 2.4s ease-in-out infinite; }
+.icon-bob { animation: i-bob 2s ease-in-out infinite; }
+.scan-line { position: absolute; left: 9px; right: 9px; height: 2px; border-radius: 1px; background: currentColor; opacity: 0.55; animation: scan 2s ease-in-out infinite; }
+@keyframes i-pulse { 50% { transform: scale(1.14); } }
+@keyframes i-twinkle { 50% { transform: rotate(18deg) scale(1.12); } }
+@keyframes i-bob { 50% { transform: translateY(-3px); } }
+@keyframes scan { 0%, 100% { top: 10px; } 50% { top: 28px; } }
+.pop-in { animation: pop-in 160ms ease-out both; }
+@keyframes pop-in { from { opacity: 0; transform: translateY(6px) scale(0.98); } }
+
+.ring-pulse {
+  animation: ring 1.8s ease-out infinite;
+}
+@keyframes ring {
+  0% {
+    transform: scale(0.92);
+    opacity: 0.8;
+  }
+  100% {
+    transform: scale(1.45);
+    opacity: 0;
+  }
+}
+
+/* spectrum sound waves (Prism's wave lines) */
+.waves path {
+  animation: wave-drift 7s linear infinite;
+}
+.waves[data-live="true"] path {
+  animation-duration: 2.2s;
+}
+@keyframes wave-drift {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+/* ------------------------------------------------------------- motion helpers */
+.fade-up {
+  animation: fade-up 320ms ease-out both;
+}
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Touch feedback: a small press-in instead of hover effects */
+.press {
+  transition:
+    transform 120ms ease,
+    background-color 150ms ease,
+    box-shadow 150ms ease,
+    opacity 150ms ease;
+}
+.press:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+/* Bottom / side sheets */
+.sheet-backdrop {
+  animation: fade-in 180ms ease-out both;
+}
+.sheet-up {
+  animation: sheet-up 240ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.sheet-left {
+  animation: sheet-left 320ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes sheet-up {
+  from {
+    transform: translateY(24px);
+    opacity: 0;
+  }
+}
+@keyframes sheet-left {
+  from {
+    transform: translateX(100%);
+  }
+}
+
+.scroll-thin {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(18, 24, 48, 0.15) transparent;
+  overscroll-behavior: contain;
+}
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* ---------------------------------------------------------------- in-sale screen */
+
+/* live dot in the status pill */
+.pdot {
+  width: 8px;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--accent);
+  animation: pdot 1.4s ease-in-out infinite;
+}
+.pdot[data-tone="off"] {
+  background: #b5b8c4;
+  animation: none;
+}
+.pdot[data-tone="warn"] {
+  background: #e08a1e;
+  --pdot-glow: rgba(224, 138, 30, 0.35);
+}
+.pdot[data-tone="good"] {
+  background: #1fa45a;
+  animation: none;
+}
+@keyframes pdot {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 var(--pdot-glow, rgba(91, 79, 224, 0.35));
+  }
+  50% {
+    box-shadow: 0 0 0 6px rgba(91, 79, 224, 0);
+  }
+}
+
+/* the sale journey along the bottom */
+.j-track {
+  position: relative;
+  height: 4px;
+  border-radius: 2px;
+  background: #e4e5ec;
+  overflow: hidden;
+}
+.j[data-state="done"] .j-track {
+  background: var(--accent);
+}
+.j[data-state="now"] .j-track::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 2px;
+  background: var(--accent);
+  animation: j-fill 2.4s ease-in-out infinite alternate;
+}
+@keyframes j-fill {
+  from {
+    width: 22%;
+  }
+  to {
+    width: 62%;
+  }
+}
+
+/* an item that was just said, flashes once */
+.item-new {
+  animation: item-flash 1.6s ease-out both;
+}
+@keyframes item-flash {
+  0%,
+  35% {
+    background: #f1efff;
+  }
+  100% {
+    background: rgba(241, 239, 255, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pdot,
+  .j-track::after,
+  .item-new,
+  .flames > span::before,
+  .caret,
+  .dots i,
+  .mini-steps span,
+  .icon-pulse,
+  .icon-twinkle,
+  .icon-bob,
+  .scan-line,
+  .pop-in,
+  .orb,
+  .orb::before,
+  .orb .orb-swirl,
+  .orb .orb-core,
+  .ring-pulse,
+  .waves path,
+  .fade-up,
+  .sheet-backdrop,
+  .sheet-up,
+  .sheet-left {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+

@@ -1,0 +1,203 @@
+"use client";
+
+import { Menu, MonitorSmartphone, Mic, Monitor, Package, Store, TabletSmartphone } from "lucide-react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
+import { useDevicePreview } from "@/components/DeviceFrame";
+import { Sheet } from "@/components/Sheet";
+import { eyebrow, iconBtn } from "@/components/ui";
+import { api } from "@/lib/api";
+import type { Status } from "@/lib/types";
+import { usePersistent } from "@/lib/usePersistent";
+
+const NAV = [
+  { href: "/", label: "Counter", hint: "Customer screen", icon: Mic },
+  { href: "/merchant", label: "Shopkeeper", hint: "Pack and collect", icon: Store },
+  { href: "/inventory", label: "Inventory", hint: "Items and prices", icon: Package },
+];
+
+/** Brand mark: three bars of a sound wave (tarang), then a heavy wordmark. Pure ink, no tile. */
+export function Logo({ compact = false }: { compact?: boolean }) {
+  return (
+    <div className="flex items-center gap-[7px] text-ink" aria-label="TarangAI" role="img">
+      <svg viewBox="0 0 17 20" className="h-[19px] w-auto shrink-0" fill="currentColor" aria-hidden>
+        <rect x="0" y="6" width="4" height="8" />
+        <rect x="6.5" y="0" width="4" height="20" />
+        <rect x="13" y="3.5" width="4" height="13" />
+      </svg>
+      {!compact && (
+        <span className="text-[22px] font-bold leading-none tracking-[-0.035em]" aria-hidden>
+          TarangAI
+        </span>
+      )}
+    </div>
+  );
+}
+
+/**
+ * The one bar every screen shares (replaces the old sidebar, which ate a quarter of a 1024px screen).
+ * Pages put their own stage indicator in `center` and quick actions in `actions`.
+ */
+export function TopBar({ center, actions }: { center?: React.ReactNode; actions?: React.ReactNode }) {
+  const [menu, setMenu] = useState(false);
+  const [status, setStatus] = useState<Status | null>(null);
+  const [offline, setOffline] = useState(false);
+
+  useEffect(() => {
+    api
+      .status()
+      .then((s) => {
+        setStatus(s);
+        setOffline(false);
+      })
+      .catch(() => setOffline(true));
+  }, []);
+
+  return (
+    <>
+      <header className="relative z-20 flex h-16 shrink-0 items-center gap-3 px-8">
+        <Logo />
+        <div className="flex min-w-0 flex-1 items-center justify-center">{center}</div>
+        <div className="flex shrink-0 items-center gap-2">
+          {actions}
+          <button onClick={() => setMenu(true)} className={iconBtn} aria-label="Menu">
+            <Menu className="size-5" />
+            {offline && <span className="absolute right-2 top-2 size-2 rounded-full bg-bad ring-2 ring-surface" />}
+          </button>
+        </div>
+      </header>
+      <MenuSheet open={menu} onClose={() => setMenu(false)} status={status} offline={offline} />
+    </>
+  );
+}
+
+function MenuSheet({
+  open,
+  onClose,
+  status,
+  offline,
+}: {
+  open: boolean;
+  onClose: () => void;
+  status: Status | null;
+  offline: boolean;
+}) {
+  const pathname = usePathname();
+  const [separate, setSeparate] = usePersistent("tp.separateMerchant", false);
+  const [preview, setPreview] = useDevicePreview();
+
+  return (
+    <Sheet
+      open={open}
+      onClose={onClose}
+      side="right"
+      width={380}
+      title={
+        <span className="flex items-center gap-3">
+          <span className="grid size-10 place-items-center rounded-full bg-gradient-to-br from-lav via-peri to-cyan text-lg">🏪</span>
+          <span className="min-w-0">
+            <span className="block truncate text-base font-medium leading-tight">{status?.shop.name ?? "Kirana Store"}</span>
+            <span className="block text-xs font-normal text-muted">{status?.shop.city ?? "India"}</span>
+          </span>
+        </span>
+      }
+    >
+      <nav className="mt-2 space-y-1.5">
+        {NAV.map(({ href, label, hint, icon: Icon }) => {
+          const active = pathname === href;
+          return (
+            <Link
+              key={href}
+              href={href}
+              onClick={onClose}
+              className={`press flex min-h-14 items-center gap-3 rounded-2xl px-4 ${
+                active ? "bg-ink text-white" : "bg-surface-2 text-foreground active:bg-surface-3"
+              }`}
+            >
+              <Icon className="size-5 shrink-0" aria-hidden />
+              <span className="flex-1">
+                <span className="block text-[15px] font-medium leading-tight">{label}</span>
+                <span className={`block text-xs ${active ? "text-white/65" : "text-muted"}`}>{hint}</span>
+              </span>
+            </Link>
+          );
+        })}
+      </nav>
+
+      <p className={`${eyebrow} mb-2 mt-6`}>Shopkeeper uses</p>
+      <div className="grid grid-cols-2 gap-2">
+        <Choice active={!separate} onClick={() => setSeparate(false)} icon={Monitor} label="This screen" />
+        <Choice active={separate} onClick={() => setSeparate(true)} icon={TabletSmartphone} label="Own device" />
+      </div>
+
+      <p className={`${eyebrow} mb-2 mt-6`}>Display</p>
+      <button
+        onClick={() => setPreview(!preview)}
+        className="press flex min-h-14 w-full items-center gap-3 rounded-2xl bg-surface-2 px-4 text-left active:bg-surface-3"
+      >
+        <MonitorSmartphone className="size-5 text-accent" aria-hidden />
+        <span className="flex-1">
+          <span className="block text-[15px] font-medium leading-tight">7-inch preview</span>
+          <span className="block text-xs text-muted">Show the exact 1024 × 600 counter screen</span>
+        </span>
+        <span className={`h-7 w-12 shrink-0 rounded-full p-1 transition ${preview ? "bg-ink" : "bg-surface-3"}`}>
+          <span className={`block size-5 rounded-full bg-white shadow transition ${preview ? "translate-x-5" : ""}`} />
+        </span>
+      </button>
+
+      <p className={`${eyebrow} mb-2 mt-6`}>Services</p>
+      <div className="space-y-2.5 rounded-2xl bg-surface-2 p-4">
+        {offline ? (
+          <p className="text-sm text-bad">Backend not reachable on :8000</p>
+        ) : (
+          <>
+            <Dot on={!!status?.integrations.sarvam} label="Sarvam voice" off="Off" />
+            <Dot on={!!status?.integrations.deepseek} label="DeepSeek brain" off="Rules" />
+            <Dot
+              on={!!status?.integrations.cashfree}
+              label={`Cashfree${status?.integrations.cashfree ? ` · ${status.integrations.cashfree_env}` : ""}`}
+              off="Demo"
+            />
+          </>
+        )}
+      </div>
+    </Sheet>
+  );
+}
+
+function Choice({
+  active,
+  onClick,
+  icon: Icon,
+  label,
+}: {
+  active: boolean;
+  onClick: () => void;
+  icon: typeof Monitor;
+  label: string;
+}) {
+  return (
+    <button
+      onClick={onClick}
+      className={`press flex min-h-16 flex-col items-center justify-center gap-1 rounded-2xl text-sm ${
+        active ? "bg-ink text-white" : "bg-surface-2 text-muted active:bg-surface-3"
+      }`}
+    >
+      <Icon className="size-5" aria-hidden />
+      {label}
+    </button>
+  );
+}
+
+function Dot({ on, label, off }: { on: boolean; label: string; off: string }) {
+  return (
+    <div className="flex items-center justify-between text-sm">
+      <span className="text-foreground">{label}</span>
+      <span className={`flex items-center gap-1.5 ${on ? "text-good" : "text-muted"}`}>
+        <span className={`size-2 rounded-full ${on ? "bg-good" : "bg-subtle"}`} />
+        {on ? "Live" : off}
+      </span>
+    </div>
+  );
+}

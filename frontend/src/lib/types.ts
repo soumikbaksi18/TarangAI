@@ -1,0 +1,123 @@
+export type Stage = "shopping" | "merchant" | "payment" | "paid" | "cancelled";
+export type LineStatus = "pending" | "packed" | "out_of_stock";
+
+export interface Language {
+  code: string;
+  name: string;
+  native: string;
+  greeting: string;
+  labels: Record<string, string>;
+}
+
+export interface Line {
+  sku: string;
+  name: string;
+  name_customer: string;
+  name_merchant: string;
+  emoji: string;
+  category: string;
+  unit: string;
+  pack: string;
+  price: number;
+  quantity: number;
+  qty_customer: string;
+  qty_merchant: string;
+  qty_en: string;
+  line_total: number;
+  status: LineStatus;
+}
+
+export interface Unavailable {
+  query: string;
+  said: string;
+  sku: string | null;
+  emoji: string;
+  name_customer: string;
+  reason: "not_sold" | "out_of_stock";
+}
+
+export interface Message {
+  id: number;
+  role: "customer" | "agent" | "merchant";
+  to: "customer" | "merchant" | "both";
+  lang: string;
+  text: string;
+  text_en: string;
+  translations: Record<string, string>;
+  audio_langs: string[];
+  kind: string;
+  ts: number;
+}
+
+export interface Payment {
+  order_id: string;
+  cf_order_id: string | null;
+  /** terminal = Cashfree terminal QR, upi_qr = Cashfree Order Pay UPI QR, demo = no Cashfree keys */
+  source: "terminal" | "upi_qr" | "demo";
+  sandbox: boolean;
+  amount: number;
+  url: string;
+  status: string;
+  qr: string | null;
+  mock: boolean;
+  created_at: number;
+  error: string | null;
+}
+
+export interface SessionState {
+  id: string;
+  stage: Stage;
+  customer_lang: string | null;
+  merchant_lang: string;
+  lang_locked: boolean;
+  items: Line[];
+  item_count: number;
+  unavailable: Unavailable[];
+  total: number;
+  payment: Payment | null;
+  messages: Message[];
+  last_message_id: number;
+  created_at: number;
+  updated_at: number;
+}
+
+export interface SessionSummary {
+  id: string;
+  stage: Stage;
+  customer_lang: string | null;
+  merchant_lang: string;
+  item_count: number;
+  total: number;
+  created_at: number;
+  updated_at: number;
+}
+
+export interface Status {
+  shop: { name: string; city: string; merchant_lang: string };
+  integrations: { sarvam: boolean; deepseek: boolean; cashfree: boolean; cashfree_env: string };
+}
+
+export interface InventoryItem {
+  sku: string;
+  name: string;
+  local_name: string;
+  names: Record<string, string>;
+  aliases: string[];
+  emoji: string;
+  category: string;
+  unit: string;
+  unit_local: string;
+  pack: string;
+  price: number;
+  stock: number;
+  in_stock: boolean;
+}
+
+export type TurnEvent =
+  | { type: "step"; step: "hearing" | "understanding" | "thinking" | "speaking" }
+  | { type: "customer_message"; message: Message; session: SessionState }
+  | { type: "tool"; name: string; args: Record<string, unknown>; result: Record<string, unknown>; session: SessionState }
+  | { type: "agent_message"; message: Message }
+  | { type: "audio"; message_id: number; lang: string }
+  | { type: "error"; message: string }
+  | { type: "done"; session: SessionState };

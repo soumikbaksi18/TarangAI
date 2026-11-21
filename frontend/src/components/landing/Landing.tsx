@@ -3,19 +3,11 @@
 import Link from "next/link";
 import { useEffect, useRef } from "react";
 import { Features } from "./Features";
+import { Hardware } from "./Hardware";
 import "./landing.css";
 
-/** Hero grid: the languages Tarang speaks, each in its own script. */
-const HERO_LANGS = [
-  { native: "हिन्दी", name: "Hindi" },
-  { native: "தமிழ்", name: "Tamil" },
-  { native: "ಕನ್ನಡ", name: "Kannada" },
-  { native: "తెలుగు", name: "Telugu" },
-  { native: "বাংলা", name: "Bengali" },
-  { native: "मराठी", name: "Marathi" },
-  { native: "ગુજરાતી", name: "Gujarati" },
-  { native: "മലയാളം", name: "Malayalam" },
-];
+/** What Tarang does, scrolling above the headline. */
+const TICKER = ["Voice billing", "Live translation", "Stock matching", "Shopkeeper readout", "UPI checkout", "11 languages"];
 
 const ALL_LANGS = [
   { native: "English", greet: "Hello", name: "English" },
@@ -482,6 +474,7 @@ export function Landing() {
 
         <nav className="navlinks" aria-label="Primary">
           <a href="#product">Product</a>
+          <a href="#hardware">Hardware</a>
           <a href="#languages">Languages</a>
           <a href="#merchants">Merchants</a>
           <a href="#security">Security</a>
@@ -500,22 +493,71 @@ export function Landing() {
 
       <main>
         <section className="hero" id="hero">
-          <h1 id="h1">
-            Meet <span className="hl">Tarang</span>, your AI teammate
-            <br />
-            for every kirana counter
-          </h1>
-          <p className="trust fade-up">Talks to customers in 11 Indian languages</p>
-          <div className="hero-cta fade-up">
-            <DemoBtn className="lg" label="Try the counter" />
+          {/* sound waves (tarang) pulsing in from both edges */}
+          <div className="waves-l" aria-hidden>
+            {Array.from({ length: 14 }, (_, i) => (
+              <i key={i} style={{ width: 70 + i * 22, animationDelay: `${i * 0.25}s` }} />
+            ))}
+          </div>
+          <div className="waves-r" aria-hidden>
+            {Array.from({ length: 14 }, (_, i) => (
+              <i key={i} style={{ width: 70 + i * 22, animationDelay: `${i * 0.25}s` }} />
+            ))}
           </div>
 
-          <div className="logos" aria-label="Languages Tarang speaks">
-            {HERO_LANGS.map((l) => (
-              <span key={l.name} className="fade-up" title={l.name}>
-                {l.native}
-              </span>
-            ))}
+          <div className="hero-in">
+            <div className="ticker fade-up" aria-hidden>
+              <div className="ticker-track">
+                {[0, 1].map((k) => (
+                  <div className="ticker-row" key={k}>
+                    {TICKER.map((t) => (
+                      <span key={t}>{t}</span>
+                    ))}
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <h1 id="h1">
+              Meet <span className="hl">Tarang</span>, your AI teammate{" "}
+              <br />
+              for every kirana counter
+            </h1>
+
+            <p className="hero-sub fade-up">
+              Customers speak in their own language. Tarang fills the basket, tells the shopkeeper what to pack, and
+              collects the exact total on UPI.
+            </p>
+
+            <div className="hero-ctas fade-up">
+              <DemoBtn className="lg" label="Try the counter" />
+              <a href="#product" className="book">
+                <span className="book-orb" aria-hidden />
+                <span className="book-tx">
+                  <strong>See how a sale works</strong>
+                  <small>
+                    <span className="gdot" aria-hidden />4 steps, voice to UPI
+                  </small>
+                </span>
+              </a>
+            </div>
+          </div>
+
+          <div className="speaks fade-up">
+            <p>Speaks with customers in</p>
+            <div className="speaks-mq" aria-label="Languages Tarang speaks">
+              <div className="speaks-track">
+                {[0, 1].map((k) => (
+                  <div className="speaks-row" key={k} aria-hidden={k === 1}>
+                    {ALL_LANGS.map((l) => (
+                      <span key={l.name} title={l.name}>
+                        {l.native}
+                      </span>
+                    ))}
+                  </div>
+                ))}
+              </div>
+            </div>
           </div>
         </section>
 
@@ -626,6 +668,8 @@ export function Landing() {
         </section>
 
         <div className="below">
+          <Hardware />
+
           <section className="sec" id="product">
             <p className="eyebrow reveal">How a sale works</p>
             <h2 className="reveal">From a spoken order to a UPI payment, in four steps</h2>

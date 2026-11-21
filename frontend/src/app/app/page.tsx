@@ -40,23 +40,7 @@ const errMsg = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const RELISTEN_DELAY_MS = 600;
 const NO_SPEECH_MS = 12000;
 
-/**
- * Home screen: every language the counter speaks, floating either side of the orb.
- * [x, y] is the chip's centre in px from the orb's centre; tier 1 sits further back.
- */
-const HOME_LANGS = LANGS.filter((l) => l.code !== "en-IN");
-const CONSTELLATION: [number, number, 0 | 1][] = [
-  [-178, -56, 0],
-  [-292, -2, 0],
-  [-186, 54, 0],
-  [-396, -60, 1],
-  [-384, 62, 1],
-  [178, -54, 0],
-  [300, 6, 0],
-  [196, 58, 0],
-  [398, -58, 1],
-  [388, 66, 1],
-];
+/** Sound ripples around the orb, shown while it listens. */
 const RIPPLES = [270, 400, 540, 690, 850];
 
 /** What the status pill says while a turn is being worked on. */
@@ -436,37 +420,12 @@ export default function CounterPage() {
               )}
             </div>
 
-            {/* the orb, its sound ripples, and the languages it speaks */}
+            {/* the orb, and its sound ripples while it listens */}
             <div className="relative mt-6 grid place-items-center">
               <div className="ripples" data-live={listeningNow} aria-hidden>
                 {RIPPLES.map((d, i) => (
                   <i key={d} style={{ width: d, height: d, animationDelay: `${i * 0.45}s` }} />
                 ))}
-              </div>
-
-              <div
-                className={`transition-opacity duration-300 ${listeningNow ? "pointer-events-none opacity-0" : ""}`}
-                role="group"
-                aria-label="Customer language"
-              >
-                {HOME_LANGS.map((l, i) => {
-                  const [x, y, tier] = CONSTELLATION[i % CONSTELLATION.length];
-                  const on = customerChoice === l.code;
-                  return (
-                    <button
-                      key={l.code}
-                      lang={l.code}
-                      title={l.name}
-                      aria-pressed={on}
-                      onClick={() => changeCustomerLang(on ? "auto" : l.code)}
-                      className="lang-chip press pop-in"
-                      data-tier={tier}
-                      style={{ translate: `calc(${x}px - 50%) calc(${y}px - 50%)`, animationDelay: `${140 + i * 45}ms` }}
-                    >
-                      <span style={{ animationDuration: `${6 + (i % 4)}s`, animationDelay: `${-i * 0.9}s` }}>{l.native}</span>
-                    </button>
-                  );
-                })}
               </div>
 
               <button
@@ -499,7 +458,7 @@ export default function CounterPage() {
           <div className="grid w-full shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-4">
             <p className="flex items-center gap-2 justify-self-start text-[13px] font-medium text-muted">
               <Languages className="size-4 text-accent" aria-hidden />
-              {LANGS.length} languages, tap yours or just speak
+              {LANGS.length} languages, just speak
             </p>
             <LangBridge customer={customerChoice} shop={merchantLang} onCustomer={changeCustomerLang} onShop={changeMerchantLang} />
             <button

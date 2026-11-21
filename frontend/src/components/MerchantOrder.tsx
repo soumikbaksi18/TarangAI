@@ -3,6 +3,7 @@
 import { ArrowRight, Check, Loader2 } from "lucide-react";
 import Image from "next/image";
 import { btnPrimary } from "@/components/ui";
+import { imageUrl } from "@/lib/api";
 import { lang, rupees } from "@/lib/languages";
 import { PRODUCT_PHOTOS, productPhoto } from "@/lib/productPhotos";
 import type { Line, LineStatus, SessionState } from "@/lib/types";
@@ -115,7 +116,7 @@ function Row({
 }) {
   const out = it.status === "out_of_stock";
   const packed = it.status === "packed";
-  const src = productPhoto(it.sku);
+  const src = productPhoto(it.sku) ?? imageUrl(it.image);
   const fit = PRODUCT_PHOTOS[it.sku]?.fit ?? "cover";
 
   return (

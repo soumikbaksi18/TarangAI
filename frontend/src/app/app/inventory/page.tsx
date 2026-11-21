@@ -22,7 +22,7 @@ import { useEffect, useMemo, useState } from "react";
 import { LangSelect } from "@/components/LangSelect";
 import { Sheet } from "@/components/Sheet";
 import { TopBar } from "@/components/TopBar";
-import { api } from "@/lib/api";
+import { api, imageUrl } from "@/lib/api";
 import { rupees } from "@/lib/languages";
 import { PRODUCT_PHOTOS, productPhoto } from "@/lib/productPhotos";
 import type { InventoryItem } from "@/lib/types";
@@ -223,7 +223,7 @@ function RailItem({
 }
 
 function ItemCard({ item: i }: { item: InventoryItem }) {
-  const src = productPhoto(i.sku);
+  const src = productPhoto(i.sku) ?? imageUrl(i.image);
   const fit = PRODUCT_PHOTOS[i.sku]?.fit ?? "cover";
   const out = !i.in_stock;
   const low = isLow(i);

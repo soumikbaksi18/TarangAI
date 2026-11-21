@@ -62,6 +62,12 @@ def search(query: str, limit: int = 5, min_score: float = 0.62) -> list[tuple[It
     return scored[:limit]
 
 
+def forget(sku: str) -> None:
+    """Drop cached runtime translations of an item (after it is renamed or removed)."""
+    for key in [k for k in _translated_names if k[0] == sku]:
+        del _translated_names[key]
+
+
 def get(sku: str) -> Item | None:
     return INVENTORY.get((sku or "").strip().upper())
 

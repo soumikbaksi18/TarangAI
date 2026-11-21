@@ -15,7 +15,11 @@ class Settings(BaseSettings):
     # Public HTTPS URL of this backend, if any (Cashfree webhooks need https)
     public_backend_url: str = ""
 
-    # Shop defaults
+    # Local storage: merchant profile + inventory (SQLite), and product photos
+    database_path: str = "data/tarang.db"
+    uploads_dir: str = "data/uploads"
+
+    # Shop defaults (used until a merchant finishes onboarding)
     shop_name: str = "Sharma Kirana Store"
     shop_city: str = "Bengaluru"
     merchant_language: str = "kn-IN"
@@ -28,6 +32,8 @@ class Settings(BaseSettings):
     sarvam_tts_model: str = "bulbul:v3"
     sarvam_tts_speaker: str = "priya"
     sarvam_tts_pace: float = 1.05
+    # Image-capable model on Sarvam's V2 chat completions: identifies products from a photo
+    sarvam_vision_model: str = "gemma4"
 
     # DeepSeek (the agent's brain, OpenAI-compatible chat + tool calling)
     deepseek_api_key: str = ""

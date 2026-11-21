@@ -13,7 +13,9 @@ def enabled() -> bool:
     return get_settings().deepseek_enabled
 
 
-async def chat(messages: list[dict], tools: list[dict] | None = None, temperature: float = 0.3) -> dict:
+async def chat(
+    messages: list[dict], tools: list[dict] | None = None, temperature: float = 0.3, json_mode: bool = False
+) -> dict:
     """Returns the assistant message dict (content and/or tool_calls)."""
     s = get_settings()
     if not enabled():
@@ -22,6 +24,8 @@ async def chat(messages: list[dict], tools: list[dict] | None = None, temperatur
     if tools:
         payload["tools"] = tools
         payload["tool_choice"] = "auto"
+    if json_mode:  # the prompt must mention JSON and show the shape
+        payload["response_format"] = {"type": "json_object"}
     async with httpx.AsyncClient(timeout=60) as client:
         res = await client.post(
             f"{s.deepseek_base_url.rstrip('/')}/chat/completions",

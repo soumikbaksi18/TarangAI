@@ -6,7 +6,7 @@ import time
 
 from app.core.config import get_settings
 from app.core.languages import LANGUAGES
-from app.services import cashfree, catalog, sarvam
+from app.services import cashfree, catalog, sarvam, shelf
 from app.services.store import CartLine, Message, Payment, Session
 
 log = logging.getLogger(__name__)
@@ -192,6 +192,7 @@ async def merchant_update_item(session: Session, sku: str, status: str | None, q
         line.status = status  # type: ignore[assignment]
         if status == "out_of_stock" and previous != "out_of_stock":
             item.stock = 0
+            shelf.persist_stock(item)
             await announce(
                 session,
                 f"Sorry, the shopkeeper says {item.name} is out of stock, so I removed it. "
@@ -278,6 +279,7 @@ async def mark_paid(session: Session) -> None:
         item = catalog.get(line.sku)
         if item:
             item.stock = max(0.0, item.stock - line.quantity)
+            shelf.persist_stock(item)
     session.touch()
     total = catalog.fmt_number(session.payment.amount if session.payment else session.total)
     await announce(session, f"Payment of ₹{total} received. Thank you!", to="both")

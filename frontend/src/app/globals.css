@@ -403,6 +403,9 @@ button {
 @keyframes i-twinkle { 50% { transform: rotate(18deg) scale(1.12); } }
 @keyframes i-bob { 50% { transform: translateY(-3px); } }
 @keyframes scan { 0%, 100% { top: 10px; } 50% { top: 28px; } }
+/* product scanner: a light bar sweeping the viewfinder while the label is read */
+.viewfinder-sweep { position: absolute; left: 12px; right: 12px; height: 2px; border-radius: 2px; background: #fff; box-shadow: 0 0 18px 4px rgba(174, 194, 255, 0.9); animation: sweep 1.8s ease-in-out infinite; }
+@keyframes sweep { 0%, 100% { top: 8%; } 50% { top: 92%; } }
 .pop-in { animation: pop-in 160ms ease-out both; }
 @keyframes pop-in { from { opacity: 0; transform: translateY(6px) scale(0.98); } }
 
@@ -582,6 +585,7 @@ button {
   .dots i,
   .mini-steps span,
   .icon-pulse,
+  .viewfinder-sweep,
   .icon-twinkle,
   .icon-bob,
   .scan-line,

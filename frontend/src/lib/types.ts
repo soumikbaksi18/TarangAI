@@ -15,6 +15,7 @@ export interface Line {
   name_customer: string;
   name_merchant: string;
   emoji: string;
+  image?: string;
   category: string;
   unit: string;
   pack: string;
@@ -93,7 +94,7 @@ export interface SessionSummary {
 }
 
 export interface Status {
-  shop: { name: string; city: string; merchant_lang: string };
+  shop: { name: string; city: string; merchant_lang: string; onboarded?: boolean };
   integrations: { sarvam: boolean; deepseek: boolean; cashfree: boolean; cashfree_env: string };
 }
 
@@ -111,6 +112,73 @@ export interface InventoryItem {
   price: number;
   stock: number;
   in_stock: boolean;
+  /** "/uploads/…" (served by the backend) or an absolute URL; "" = built-in photo or emoji */
+  image: string;
+  barcode: string;
+}
+
+// ------------------------------------------------------------------ merchant app
+
+/** Cashfree's Create Terminal payload, as the merchant fills it in. */
+export interface TerminalDetails {
+  terminal_id: string;
+  terminal_name: string;
+  terminal_email: string;
+  terminal_meta: { terminal_operator: string };
+  terminal_type: "STOREFRONT" | "AGENT";
+  terminal_phone_no: string;
+  terminal_note: string;
+  terminal_address: string;
+}
+
+export interface MerchantProfile {
+  terminal: TerminalDetails;
+  shop_city: string;
+  merchant_lang: string;
+  cashfree: {
+    status?: "registered" | "linked" | "failed" | "demo";
+    cf_terminal_id?: number | string | null;
+    terminal_status?: string | null;
+    error?: string | null;
+  };
+  onboarded_at: number;
+}
+
+export interface MerchantState {
+  onboarded: boolean;
+  profile: MerchantProfile | null;
+  cashfree: { enabled: boolean; env: string; terminal: { terminal_id: number | null; terminal_error: string | null } };
+  integrations: { sarvam: boolean; deepseek: boolean };
+}
+
+export interface ProductDraft {
+  name: string;
+  pack: string;
+  category: string;
+  unit: string;
+  price: number | null;
+  stock: number | null;
+  emoji: string;
+  aliases: string[];
+  source: "voice" | "scan" | "manual";
+  image?: string;
+  barcode?: string;
+  /** Already on the shelf: saving restocks it instead of adding a duplicate */
+  match: { sku: string; name: string; pack: string; unit: string; price: number; stock: number } | null;
+}
+
+export interface ProductInput {
+  name: string;
+  category: string;
+  unit: string;
+  price: number;
+  stock: number;
+  pack?: string;
+  emoji?: string;
+  aliases?: string[];
+  image?: string;
+  barcode?: string;
+  restock_sku?: string | null;
 }
 
 export type TurnEvent =

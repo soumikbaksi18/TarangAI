@@ -111,6 +111,27 @@ async def detect_language(text: str) -> str | None:
     return body.get("language_code")
 
 
+async def vision(prompt: str, image: bytes, mime: str = "image/jpeg", system: str | None = None) -> str:
+    """Ask Sarvam's image-capable chat model about a photo. Returns the model's text reply."""
+    if not enabled():
+        raise SarvamError("Sarvam API key not configured")
+    s = get_settings()
+    data_url = f"data:{mime};base64,{base64.b64encode(image).decode()}"
+    messages = [{"role": "system", "content": system}] if system else []
+    messages.append({"role": "user", "content": [
+        {"type": "text", "text": prompt},
+        {"type": "image_url", "image_url": {"url": data_url}},
+    ]})
+    payload = {"model": s.sarvam_vision_model, "messages": messages, "temperature": 0.1, "max_tokens": 900}
+    async with httpx.AsyncClient(timeout=45) as client:
+        body = await _post(client, "/v2/chat/completions", json=payload)
+    choices = body.get("choices") or []
+    content = (choices[0].get("message") or {}).get("content") if choices else None
+    if not content:
+        raise SarvamError("vision model returned no answer")
+    return content
+
+
 _SENTENCE_END = re.compile(r"(?<=[.!?।॥])\s+")
 
 

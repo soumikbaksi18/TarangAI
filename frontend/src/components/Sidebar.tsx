@@ -1,6 +1,6 @@
 "use client";
 
-import { Mic, Package, PanelLeft, Store } from "lucide-react";
+import { Mic, Package, PanelLeft, Smartphone, Store } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -11,6 +11,7 @@ const NAV = [
   { href: "/app", label: "Counter", icon: Mic },
   { href: "/app/merchant", label: "Shopkeeper", icon: Store },
   { href: "/app/inventory", label: "Inventory", icon: Package },
+  { href: "/shop", label: "Merchant app", icon: Smartphone },
 ];
 
 export function Logo() {

@@ -1,6 +1,6 @@
 "use client";
 
-import { Menu, MonitorSmartphone, Mic, Monitor, Package, Store, TabletSmartphone } from "lucide-react";
+import { Menu, MonitorSmartphone, Mic, Monitor, Package, Smartphone, Store, TabletSmartphone } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -15,6 +15,7 @@ const NAV = [
   { href: "/app", label: "Counter", hint: "Customer screen", icon: Mic },
   { href: "/app/merchant", label: "Shopkeeper", hint: "Pack and collect", icon: Store },
   { href: "/app/inventory", label: "Inventory", hint: "Items and prices", icon: Package },
+  { href: "/shop", label: "Merchant app", hint: "Onboarding and stock, on your phone", icon: Smartphone },
 ];
 
 /** Brand mark, same as the landing page: two waves (tarang) in a periwinkle disc, then the wordmark. */

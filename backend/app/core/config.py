@@ -10,11 +10,63 @@ class Settings(BaseSettings):
     app_env: str = "development"
     cors_origins: list[str] = ["http://localhost:3000"]
 
-    sarvam_api_key: str = ""
+    # Where the Next.js app lives (used for payment return URLs / mock pay page)
+    frontend_url: str = "http://localhost:3000"
+    # Public HTTPS URL of this backend, if any (Cashfree webhooks need https)
+    public_backend_url: str = ""
 
+    # Shop defaults
+    shop_name: str = "Sharma Kirana Store"
+    shop_city: str = "Bengaluru"
+    merchant_language: str = "kn-IN"
+
+    # Sarvam AI (speech-to-text, translation, text-to-speech)
+    sarvam_api_key: str = ""
+    sarvam_base_url: str = "https://api.sarvam.ai"
+    sarvam_stt_model: str = "saaras:v4"
+    sarvam_translate_model: str = "sarvam-translate:v1"
+    sarvam_tts_model: str = "bulbul:v3"
+    sarvam_tts_speaker: str = "priya"
+    sarvam_tts_pace: float = 1.05
+
+    # DeepSeek (the agent's brain, OpenAI-compatible chat + tool calling)
+    deepseek_api_key: str = ""
+    deepseek_base_url: str = "https://api.deepseek.com"
+    deepseek_model: str = "deepseek-chat"
+
+    # Cashfree PG (orders + dynamic UPI QR)
     cashfree_app_id: str = ""
     cashfree_secret_key: str = ""
     cashfree_env: str = "sandbox"
+    cashfree_api_version: str = "2026-01-01"
+    cashfree_default_phone: str = "9999999999"
+    # Optional Cashfree terminal (cf_terminal_id). When set, QRs are raised on the terminal first.
+    cashfree_terminal_id: str = ""
+
+    @property
+    def sarvam_enabled(self) -> bool:
+        return bool(self.sarvam_api_key.strip())
+
+    @property
+    def deepseek_enabled(self) -> bool:
+        return bool(self.deepseek_api_key.strip())
+
+    @property
+    def cashfree_enabled(self) -> bool:
+        return bool(self.cashfree_app_id.strip() and self.cashfree_secret_key.strip())
+
+    @property
+    def cashfree_sandbox(self) -> bool:
+        return self.cashfree_env.lower() not in ("prod", "production", "live")
+
+    @property
+    def cashfree_base_url(self) -> str:
+        return "https://sandbox.cashfree.com/pg" if self.cashfree_sandbox else "https://api.cashfree.com/pg"
+
+    @property
+    def cashfree_terminal(self) -> int | None:
+        tid = self.cashfree_terminal_id.strip()
+        return int(tid) if tid.isdigit() else None
 
 
 @lru_cache

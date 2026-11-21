@@ -32,7 +32,7 @@ Two humans talk to one app in two different languages; the backend is the bridge
               │                      │                      │
               ▼                      ▼                      ▼
    ┌─────────────────┐   ┌─────────────────┐   ┌─────────────────────┐
-   │     Sarvam AI   │   │     DeepSeek    │   │     Cashfree PG     │
+   │     Sarvam AI   │   │     Sarvam      │   │     Cashfree PG     │
    │  speech-to-text │   │  chat + tool    │   │  orders · UPI QR    │
    │  translate      │   │  calling        │   │  terminals · sandbox│
    │  text-to-speech │   │  (the agent's   │   │  payment simulate   │
@@ -46,7 +46,7 @@ Two humans talk to one app in two different languages; the backend is the bridge
 ```
 
 Every external integration degrades gracefully: no Sarvam key → typing works, replies
-stay English; no DeepSeek key → a rule-based agent parses items and quantities; no
+stay English; no Sarvam key → a rule-based agent parses items and quantities; no
 Cashfree keys → payments run in demo mode with a simulate button.
 
 ---
@@ -94,7 +94,7 @@ Cashfree keys → payments run in demo mode with a simulate button.
 streamed to the UI as one NDJSON line.
 
 ```
-  UI            agent (customer_turn)      Sarvam           DeepSeek     orders / cart
+  UI            agent (customer_turn)      Sarvam Voice      Sarvam    orders / cart
    │                 │                       │                 │                │
    │ POST /turn (audio | text)               │                 │                │
    │ holds session.lock for the whole turn   │                 │                │
@@ -126,7 +126,7 @@ streamed to the UI as one NDJSON line.
    │                 │                       │                 │                │
 ```
 
-If DeepSeek is unavailable (no key, or the call fails), the same turn is handled by the
+If Sarvam is unavailable (no key, or the call fails), the same turn is handled by the
 **rule-based agent** in `agent.py`: regex chunks the sentence, parses quantities
 ("aadha kilo" → 0.5), fuzzy-matches each name against the catalogue, and calls the same
 basket ops. Remove verbs ("remove / cancel / hatao / …") take the item out.

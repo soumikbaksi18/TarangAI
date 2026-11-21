@@ -102,6 +102,24 @@ async def get_order(order_id: str) -> dict:
     return await _call("GET", f"/orders/{order_id}")  # type: ignore[return-value]
 
 
+# ---------------------------------------------------------------- terminals (merchant onboarding)
+
+async def create_terminal(terminal: dict) -> dict:
+    """Register the shop's counter as a Cashfree terminal. Returns cf_terminal_id, terminal_status, ..."""
+    return await _call("POST", "/terminal", json=terminal, timeout=30)  # type: ignore[return-value]
+
+
+async def get_terminal(phone: str) -> dict:
+    """Look up a terminal by the phone number it was registered with."""
+    return await _call("GET", f"/terminal/{phone}")  # type: ignore[return-value]
+
+
+def reset_terminal_state() -> None:
+    """Forget an earlier terminal failure (a newly registered terminal deserves a fresh try)."""
+    global _terminal_unavailable
+    _terminal_unavailable = None
+
+
 # ---------------------------------------------------------------- QR
 
 async def terminal_qr(cf_order_id: str, terminal_id: int) -> dict:
@@ -132,7 +150,9 @@ async def create_qr_payment(
 ) -> QrPayment:
     """Create a Cashfree order and a scannable UPI QR for it (terminal first, Order Pay as fallback)."""
     global _terminal_unavailable
-    terminal_id = get_settings().cashfree_terminal
+    from app.services import merchant  # local import: merchant imports this module
+
+    terminal_id = merchant.cf_terminal_id()
     use_terminal = bool(terminal_id) and _terminal_unavailable is None
 
     order = await create_order(order_id, amount, note, phone, return_url, notify_url,
@@ -168,8 +188,9 @@ async def create_qr_payment(
 
 
 def terminal_status() -> dict:
-    s = get_settings()
-    return {"terminal_id": s.cashfree_terminal, "terminal_error": _terminal_unavailable}
+    from app.services import merchant
+
+    return {"terminal_id": merchant.cf_terminal_id(), "terminal_error": _terminal_unavailable}
 
 
 # ---------------------------------------------------------------- sandbox

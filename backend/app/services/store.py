@@ -6,9 +6,8 @@ import uuid
 from dataclasses import dataclass, field
 from typing import Literal
 
-from app.core.config import get_settings
 from app.core.languages import LANGUAGES
-from app.services import catalog
+from app.services import catalog, merchant
 
 Stage = Literal["shopping", "merchant", "payment", "paid", "cancelled"]
 LineStatus = Literal["pending", "packed", "out_of_stock"]
@@ -162,6 +161,7 @@ class Session:
             "name_customer": catalog.item_name(item, self.lang),
             "name_merchant": catalog.item_name(item, self.merchant_lang),
             "emoji": item.emoji,
+            "image": item.image,
             "category": item.category,
             "unit": item.unit,
             "pack": item.pack,
@@ -210,8 +210,7 @@ _SESSIONS: dict[str, Session] = {}
 
 
 def create(customer_lang: str | None, merchant_lang: str | None) -> Session:
-    s = get_settings()
-    mlang = merchant_lang if merchant_lang in LANGUAGES else s.merchant_language
+    mlang = merchant_lang if merchant_lang in LANGUAGES else merchant.merchant_lang()
     clang = customer_lang if customer_lang in LANGUAGES else None
     session = Session(id=uuid.uuid4().hex[:12], customer_lang=clang, merchant_lang=mlang, lang_locked=bool(clang))
     _SESSIONS[session.id] = session

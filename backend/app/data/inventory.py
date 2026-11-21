@@ -1,5 +1,9 @@
 """The shop's shelf: one record per item, with its names in each language.
 
+The live shelf is `INVENTORY`, loaded from SQLite at start-up (seeded from `_RAW` below on
+the very first run). The merchant app adds and edits items through `services/shelf.py`,
+which writes the database and this dict together, so the counter agent sees changes at once.
+
 We never retrain a model per shop. Every SKU carries its own names in the major
 languages plus romanised spellings, and the agent finds items with fuzzy search.
 Languages without a hand-written name fall back to Sarvam Translate (cached).
@@ -22,6 +26,8 @@ class Item:
     pack: str = ""  # e.g. "500 ml", shown next to the name
     names: dict[str, str] = field(default_factory=dict)
     aliases: list[str] = field(default_factory=list)
+    image: str = ""  # "/uploads/<file>" or an absolute URL; "" = built-in photo or emoji
+    barcode: str = ""
 
     @property
     def in_stock(self) -> bool:
@@ -175,14 +181,52 @@ _RAW: list[tuple] = [
 ]
 # fmt: on
 
+SEED: list[Item] = [
+    Item(sku=sku, name=name, emoji=emoji, category=category, unit=unit,
+         price=float(price), stock=float(stock), pack=pack, names=names, aliases=aliases)
+    for sku, name, emoji, category, unit, price, stock, pack, names, aliases in _RAW
+]
+
+# The categories a new shop starts with; merchants can add their own.
+DEFAULT_CATEGORIES = list(dict.fromkeys(item.category for item in SEED))
+
 INVENTORY: dict[str, Item] = {}
-for sku, name, emoji, category, unit, price, stock, pack, names, aliases in _RAW:
-    INVENTORY[sku] = Item(
-        sku=sku, name=name, emoji=emoji, category=category, unit=unit,
-        price=float(price), stock=float(stock), pack=pack, names=names, aliases=aliases,
+
+
+def _item_from_row(row: dict) -> Item:
+    return Item(
+        sku=row["sku"], name=row["name"], emoji=row["emoji"] or "📦", category=row["category"],
+        unit=row["unit"], price=float(row["price"]), stock=float(row["stock"]), pack=row["pack"] or "",
+        names=row["names"] or {}, aliases=row["aliases"] or [], image=row["image"] or "", barcode=row["barcode"] or "",
     )
 
-CATEGORIES = list(dict.fromkeys(item.category for item in INVENTORY.values()))
+
+def item_row(item: Item, position: int = 0) -> dict:
+    return {
+        "sku": item.sku, "name": item.name, "emoji": item.emoji, "category": item.category, "unit": item.unit,
+        "price": item.price, "stock": item.stock, "pack": item.pack, "names": item.names,
+        "aliases": item.aliases, "image": item.image, "barcode": item.barcode, "position": position,
+    }
+
+
+def load() -> None:
+    """(Re)load the shelf from the database, seeding it with the built-in catalogue on first run."""
+    from app.core import db  # local import: keep this module importable without touching disk
+
+    rows = db.load_items()
+    if not rows:
+        db.upsert_items([item_row(item, i) for i, item in enumerate(SEED)])
+        rows = db.load_items()
+    INVENTORY.clear()
+    for row in rows:
+        INVENTORY[row["sku"]] = _item_from_row(row)
+
+
+def categories() -> list[str]:
+    return list(dict.fromkeys([*DEFAULT_CATEGORIES, *(item.category for item in INVENTORY.values())]))
+
+
+load()
 
 # Units, localised for the languages we hand-wrote names in.
 UNIT_NAMES: dict[str, dict[str, str]] = {
@@ -195,6 +239,8 @@ UNIT_NAMES: dict[str, dict[str, str]] = {
     "bunch": {"en-IN": "bunch", "hi-IN": "गड्डी", "ta-IN": "கட்டு", "kn-IN": "ಕಟ್ಟು", "te-IN": "కట్ట", "bn-IN": "আঁটি", "mr-IN": "जुडी"},
     "litre": {"en-IN": "L", "hi-IN": "लीटर", "ta-IN": "லிட்டர்", "kn-IN": "ಲೀಟರ್", "te-IN": "లీటరు", "bn-IN": "লিটার", "mr-IN": "लिटर"},
 }
+
+UNITS = [u for u in UNIT_NAMES if u != "g"]  # "g" only labels sub-kilo quantities
 
 # Quantities that can be fractional (sold loose by weight/volume)
 FRACTIONAL_UNITS = {"kg", "litre"}

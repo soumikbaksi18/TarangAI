@@ -1,6 +1,10 @@
 import type {
   InventoryItem,
   Language,
+  MerchantState,
+  ProductDraft,
+  ProductInput,
+  TerminalDetails,
   SessionState,
   SessionSummary,
   Status,
@@ -87,6 +91,59 @@ export const api = {
   cancel: (id: string) =>
     apiFetch<SessionSummary>(`/sessions/${id}/reset`, { method: "POST" }),
 };
+
+type ShelfResponse = { categories: string[]; units: string[]; lang: string; items: InventoryItem[] };
+
+/** The merchant app: onboarding (Cashfree terminal) and inventory management. */
+export const merchantApi = {
+  profile: () => apiFetch<MerchantState>("/merchant/profile"),
+  onboard: (body: TerminalDetails & { shop_city?: string; merchant_lang?: string }) =>
+    apiFetch<MerchantState>("/merchant/onboard", json(body)),
+  registerTerminal: () => apiFetch<MerchantState>("/merchant/terminal/register", { method: "POST" }),
+  reset: () => apiFetch<MerchantState>("/merchant/profile", { method: "DELETE" }),
+
+  inventory: (lang?: string) =>
+    apiFetch<ShelfResponse>(`/merchant/inventory${lang ? `?lang=${encodeURIComponent(lang)}` : ""}`),
+  addProduct: (body: ProductInput) =>
+    apiFetch<{ action: "created" | "restocked"; item: InventoryItem }>("/merchant/inventory", json(body)),
+  updateProduct: (sku: string, body: Partial<ProductInput>) =>
+    apiFetch<{ item: InventoryItem }>(`/merchant/inventory/${sku}`, { method: "PATCH", body: JSON.stringify(body) }),
+  changeStock: (sku: string, delta: number) =>
+    apiFetch<{ item: InventoryItem }>(`/merchant/inventory/${sku}/stock`, json({ delta })),
+  deleteProduct: (sku: string) => apiFetch<{ ok: boolean }>(`/merchant/inventory/${sku}`, { method: "DELETE" }),
+
+  /** Speech (or typed text) in any Indian language -> product drafts. */
+  understandVoice: (input: { audio?: Blob; text?: string }) => {
+    const form = new FormData();
+    if (input.audio) form.append("audio", input.audio, "speech.wav");
+    if (input.text) form.append("text", input.text);
+    return apiFetch<{ transcript: string; lang: string | null; text_en: string; drafts: ProductDraft[] }>(
+      "/merchant/inventory/voice",
+      { method: "POST", body: form },
+    );
+  },
+  /** A product photo (+ barcode, if the phone saw one) -> draft, via Sarvam's vision model. */
+  understandScan: (input: { image?: Blob; barcode?: string | null }) => {
+    const form = new FormData();
+    if (input.image) form.append("image", input.image, "product.jpg");
+    if (input.barcode) form.append("barcode", input.barcode);
+    return apiFetch<{ drafts: ProductDraft[]; barcode_product: { name: string; quantity: string } | null; image: string }>(
+      "/merchant/inventory/scan",
+      { method: "POST", body: form },
+    );
+  },
+  uploadPhoto: (image: Blob) => {
+    const form = new FormData();
+    form.append("image", image, "product.jpg");
+    return apiFetch<{ image: string }>("/merchant/uploads", { method: "POST", body: form });
+  },
+};
+
+/** A product's photo URL: the merchant's upload (served by the backend) or a database photo. */
+export function imageUrl(image: string | null | undefined): string | null {
+  if (!image) return null;
+  return image.startsWith("/") ? `${API_URL}${image}` : image;
+}
 
 export function audioUrl(sessionId: string, messageId: number, lang: string) {
   return `${API_URL}/sessions/${sessionId}/audio/${messageId}?lang=${encodeURIComponent(lang)}`;

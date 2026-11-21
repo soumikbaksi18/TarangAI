@@ -6,9 +6,8 @@ import logging
 import re
 from collections.abc import AsyncIterator
 
-from app.core.config import get_settings
 from app.core.languages import LANGUAGES, language_name
-from app.services import catalog, llm, orders, sarvam
+from app.services import catalog, llm, merchant, orders, sarvam
 from app.services.store import Session
 
 log = logging.getLogger(__name__)
@@ -56,14 +55,13 @@ TOOLS = [
 
 
 def _system_prompt(session: Session) -> str:
-    s = get_settings()
     stage_note = {
         "shopping": "The customer is choosing items.",
         "merchant": "The list has been sent to the shopkeeper, who is packing it. The customer may still add or change items; changes show up for the shopkeeper.",
         "payment": "The bill is created and a payment QR is on screen. The basket can no longer change. Help the customer pay.",
         "paid": "The customer has paid. Thank them.",
     }.get(session.stage, "")
-    return f"""You are TarangAI, the voice assistant behind the counter of {s.shop_name}, a kirana (grocery) shop in {s.shop_city}, India.
+    return f"""You are TarangAI, the voice assistant behind the counter of {merchant.shop_name()}, a kirana (grocery) shop in {merchant.shop_city()}, India.
 The customer speaks {language_name(session.customer_lang)}. The shopkeeper speaks {language_name(session.merchant_lang)}. You bridge them: you take the customer's order, and the shopkeeper gets the list in their own language.
 
 Each customer message comes with an English translation. Speech recognition and translation can be imperfect, so use the catalogue's other names ("aka") to work out what they mean, e.g. "thakkali" is tomato, "pyaaz" is onion, "akki" is rice.
@@ -349,10 +347,9 @@ async def customer_turn(
 
 
 async def greet(session: Session) -> None:
-    s = get_settings()
     await orders.announce(
         session,
-        f"Namaste! Welcome to {s.shop_name}. Tell me what you would like to buy, in any language.",
+        f"Namaste! Welcome to {merchant.shop_name()}. Tell me what you would like to buy, in any language.",
         to="customer",
         kind="speech",
     )

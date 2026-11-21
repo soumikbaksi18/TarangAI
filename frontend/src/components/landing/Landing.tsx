@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef } from "react";
 import { Features } from "./Features";
-import { Hardware } from "./Hardware";
+import { DeviceModel } from "./DeviceModel";
 import "./landing.css";
 
 /** What Tarang does, scrolling above the headline. */
@@ -43,17 +43,15 @@ const TRUST = [
   { title: "You approve every sale", body: "Nothing is charged until the shopkeeper sends the order to payment." },
 ];
 
+/**
+ * The background glow's shape by scroll depth (q = scrolled screens). It grows a little past the hero, then
+ * holds as a soft glow from the top, so the statement below sits on light, not a full blue screen.
+ */
 const KEYS = [
   { q: 0, tip: 0.3, half: 0.34, soft: 0.22 },
   { q: 0.03, tip: 0.45, half: 0.38, soft: 0.26 },
-  { q: 0.08, tip: 0.65, half: 0.38, soft: 0.22 },
-  { q: 0.18, tip: 0.8, half: 0.38, soft: 0.22 },
-  { q: 0.4, tip: 0.95, half: 0.38, soft: 0.19 },
-  { q: 0.66, tip: 1.05, half: 0.46, soft: 0.16 },
-  { q: 0.87, tip: 1.05, half: 0.66, soft: 0.13 },
-  { q: 1.15, tip: 1.1, half: 0.9, soft: 0.1 },
-  { q: 1.43, tip: 1.3, half: 1.6, soft: 0.1 },
-  { q: 1.8, tip: 2.4, half: 3.0, soft: 0.1 },
+  { q: 0.08, tip: 0.56, half: 0.42, soft: 0.28 },
+  { q: 0.2, tip: 0.62, half: 0.46, soft: 0.3 },
 ];
 
 type Char = { el: HTMLElement; i: number; n: number; hl: boolean };
@@ -222,6 +220,77 @@ function paint(
   }
 }
 
+/** A tiny preview of each step, as it looks on the counter. */
+function StepVisual({ i }: { i: number }) {
+  if (i === 0)
+    return (
+      <div className="sv sv-speak">
+        <span className="sv-mic">
+          <svg viewBox="0 0 20 20">
+            <path d="M10 2.5a2.5 2.5 0 0 1 2.5 2.5v5a2.5 2.5 0 0 1-5 0V5A2.5 2.5 0 0 1 10 2.5ZM5 9.5a5 5 0 0 0 10 0M10 14.5v3" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
+          </svg>
+        </span>
+        <span className="sv-wave">
+          {[5, 9, 14, 8, 12, 6, 10, 4].map((h, k) => (
+            <i key={k} style={{ height: h * 2, animationDelay: `${k * 0.11}s` }} />
+          ))}
+        </span>
+        <span className="sv-said" lang="ta">ரெண்டு கிலோ தக்காளி</span>
+      </div>
+    );
+  if (i === 1)
+    return (
+      <div className="sv sv-basket">
+        <p>
+          <span>Tomato · 2 kg</span>
+          <b>₹80</b>
+        </p>
+        <p>
+          <span>Milk · 1</span>
+          <b>₹30</b>
+        </p>
+        <p className="out">
+          <span>Maggi · 2</span>
+          <em>Out of stock</em>
+        </p>
+      </div>
+    );
+  if (i === 2)
+    return (
+      <div className="sv sv-pack">
+        <span className="sv-spk">
+          <svg viewBox="0 0 20 20">
+            <path d="M3.5 8v4h3l4 3.5v-11l-4 3.5ZM13.5 7.5a3.5 3.5 0 0 1 0 5M15.5 5.5a6.4 6.4 0 0 1 0 9" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+          <span lang="kn">ಎರಡು ಕಿಲೋ ಟೊಮ್ಯಾಟೊ</span>
+        </span>
+        <p className="done">
+          <i />
+          Tomato · 2 kg
+        </p>
+        <p>
+          <i />
+          Milk · 1
+        </p>
+      </div>
+    );
+  return (
+    <div className="sv sv-pay">
+      <svg className="sv-qr" viewBox="0 0 21 21">
+        <path
+          d="M1 1h7v7H1zM13 1h7v7h-7zM1 13h7v7H1zM3 3h3v3H3zM15 3h3v3h-3zM3 15h3v3H3zM10 1h2v2h-2zM10 5h2v4h-2zM13 10h3v2h-3zM10 10h2v2h-2zM18 10h2v3h-2zM13 13h2v2h-2zM16 15h4v2h-4zM13 17h2v3h-2zM16 18h2v2h-2zM10 14h2v6h-2z"
+          fill="currentColor"
+        />
+      </svg>
+      <span className="sv-amt">
+        <small>Total</small>
+        ₹170
+      </span>
+      <span className="sv-paid">Paid</span>
+    </div>
+  );
+}
+
 function Chevron({ size = 12 }: { size?: number }) {
   return (
     <svg viewBox="0 0 12 12" width={size} height={size} aria-hidden>
@@ -255,6 +324,7 @@ export function Landing() {
     const h2 = root.querySelector<HTMLElement>("#h2");
     const row = root.querySelector<HTMLElement>("#row");
     const split = root.querySelector<HTMLElement>("#split");
+    const pin = root.querySelector<HTMLElement>("#statement .pin");
     if (!canvas || !nav || !h1 || !stmt || !h2 || !row || !split) return;
 
     const ctx = canvas.getContext("2d", { willReadFrequently: true });
@@ -354,6 +424,8 @@ export function Landing() {
       stmt!.style.transform = `translateY(${rise}px)`;
       const p = Math.min(1, Math.max(0, (q - 0.4) / 1.15));
       paint(stmtChars, p, 0.16, "#0b1d3a", "#3f7cff", "#7f9cc4", 0.22);
+      // the 3D counter fades and slides in beside the statement as it fills in
+      pin?.style.setProperty("--dev", String(Math.min(1, Math.max(0, (q - 0.3) / 0.5))));
       nav!.classList.toggle("on", q > 0.5);
 
       const splitTop = split!.getBoundingClientRect().top;
@@ -474,7 +546,6 @@ export function Landing() {
 
         <nav className="navlinks" aria-label="Primary">
           <a href="#product">Product</a>
-          <a href="#hardware">Hardware</a>
           <a href="#languages">Languages</a>
           <a href="#merchants">Merchants</a>
           <a href="#security">Security</a>
@@ -580,6 +651,9 @@ export function Landing() {
               <br /> hands off to the shopkeeper, translates back
               <br /> and collects UPI so a kirana never misses a sale
             </p>
+            <div className="stmt-dev">
+              <DeviceModel className="stmt-device" hint={false} distance={1.2} />
+            </div>
           </div>
         </section>
 
@@ -679,18 +753,25 @@ export function Landing() {
         </section>
 
         <div className="below">
-          <Hardware />
-
           <section className="sec" id="product">
             <p className="eyebrow reveal">How a sale works</p>
-            <h2 className="reveal">From a spoken order to a UPI payment, in four steps</h2>
-            <ol className="steps">
+            <div className="flow-head">
+              <h2 className="reveal">From a spoken order to a UPI payment, in four steps</h2>
+              <p className="reveal">Under a minute at the counter, start to finish. No app for the customer, no typing for you.</p>
+            </div>
+            <ol className="flow">
+              <span className="flow-line" aria-hidden>
+                <span />
+              </span>
               {STEPS.map((st, i) => (
-                <li key={st.n} className="reveal" style={{ transitionDelay: `${i * 80}ms` }}>
-                  <span className="n">{st.n}</span>
+                <li key={st.n} className="flow-step reveal" style={{ transitionDelay: `${i * 90}ms`, "--i": i } as React.CSSProperties}>
+                  <span className="flow-n">{st.n}</span>
+                  <div className="flow-vis" aria-hidden>
+                    <StepVisual i={i} />
+                  </div>
                   <h3>{st.title}</h3>
                   <p>{st.body}</p>
-                  <span className="by">{st.by}</span>
+                  <span className="flow-by">{st.by}</span>
                 </li>
               ))}
             </ol>

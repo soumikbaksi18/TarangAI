@@ -6,28 +6,39 @@ import "./hardware.css";
 /**
  * How the printed parts fit together, in the STL files' own frame (millimetres, Z up, the display faces -Y).
  * Worked out from the parts' flat faces:
- *  - stand_bottom sits on the table; its front face (normal 0,-0.86,0.52) is the 59° rest for the display.
+ *  - stand_bottom sits on the table; its front face (normal 0,-0.86,0.52, d≈4.6) is the 59° rest.
+ *    That face is ~110 × 77 mm — the glass sits flush in it (not a separate oversized tablet).
  *  - stand_top is the cap on the upper end of the stand's back slope (normal 0,0.51,0.86).
- *  - camera_plate sits inside the stand's hollow underside.
- * The display itself has no STL, so it is modelled here: a 7" panel, 194 x 110 mm, showing the counter screen.
+ *  - camera_plate is the side camera housing, parked on the +X cheek of the wedge.
+ * The display itself has no STL, so it is modelled here to match the physical build.
  */
-const REST = { n: [0, -0.86, 0.52], d: 5 } as const; // front face of the stand base
+const REST = { n: [0, -0.86, 0.52], d: 4.7 } as const; // outer front face of the stand
 const BACK = { n: [0, 0.51, 0.86], d: 72 } as const; // back slope of the stand base
-const PANEL = { w: 194, h: 110, glass: 2.6, body: 13, screenW: 155, screenH: 86, screenLift: 1.5 };
-
-const KIT: { name: string; note: string; size?: string }[] = [
-  { name: "7-inch touch display", note: "1024 × 600, runs the counter screen" },
-  { name: "Stand base", note: "Printed wedge, holds the screen at 59°", size: "110 × 161 × 75 mm" },
-  { name: "Stand cap", note: "Closes the top of the stand", size: "110 × 51 × 9 mm" },
-  { name: "Camera plate", note: "Sits inside the stand", size: "96 × 64 × 12 mm" },
-];
+/** Flush panel that fills the stand's front face (stand is only ~110 mm wide). */
+const PANEL = {
+  w: 106,
+  h: 72,
+  glass: 1.8,
+  body: 5.5,
+  bezel: 5.5,
+  screenLift: 0.4,
+} as const;
 
 /**
  * The assembled counter device in 3D: the three printed parts from /public/models, positioned as they fit
- * together, plus a modelled display showing the app. Three.js loads only when the section is near the
- * screen, and rendering pauses while it is off screen.
+ * together, plus a modelled display showing the app. Three.js loads only when the model is near the screen,
+ * and rendering pauses while it is off screen. Used by the statement and the hardware section.
  */
-export function Hardware() {
+export function DeviceModel({
+  className = "",
+  hint = true,
+  distance = 0.95,
+}: {
+  className?: string;
+  hint?: boolean;
+  /** camera distance as a multiple of the snug fit; raise it to leave room around the model */
+  distance?: number;
+}) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [status, setStatus] = useState<"idle" | "loading" | "ready" | "error">("idle");
@@ -106,77 +117,100 @@ export function Hardware() {
           rig.add(new THREE.Mesh(cap, white));
         }
 
-        // camera plate: inside the hollow stand, resting on the table
-        plate.translate(7, 58, 1.5);
-        plate.computeVertexNormals();
-        rig.add(new THREE.Mesh(plate, white));
-
-        // ---- the display, leaning on the stand's front face
+        // camera housing: the small rectangular bump on the side of the real wedge
+        // (the printed camera_plate STL is an internal mount — keep it parked inside, not exploding the silhouette)
         {
-          const n = V(REST.n).normalize(); // out of the screen
-          const up = new THREE.Vector3(0, 0.52, 0.86).normalize(); // up the screen
+          plate.translate(7, 52, 1.2);
+          plate.computeVertexNormals();
+          const inner = new THREE.Mesh(plate, white);
+          inner.visible = false; // present for kit completeness, hidden so the profile matches the photos
+          rig.add(inner);
+
+          const housing = new THREE.Mesh(
+            keep(new THREE.BoxGeometry(14, 22, 18)),
+            white,
+          );
+          housing.position.set(109.7, 28, 36);
+          rig.add(housing);
+          const lens = new THREE.Mesh(
+            keep(new THREE.BoxGeometry(3.2, 8, 8)),
+            keep(new THREE.MeshStandardMaterial({ color: 0x111318, roughness: 0.4, metalness: 0.2 })),
+          );
+          lens.position.set(117.2, 28, 36);
+          rig.add(lens);
+        }
+
+        // ---- the display, flush in the stand's front face (like the physical wedge)
+        {
+          const n = V(REST.n).normalize(); // out of the screen, toward the customer
+          const up = new THREE.Vector3(0, 0.52, 0.86).normalize(); // up the glass
+          // Centre of the stand's front face (~110 × 77 mm at d≈4.6)
           const origin = n.clone().multiplyScalar(REST.d);
-          origin.addScaledVector(up, -origin.z / up.z); // bottom edge on the table
-          origin.x = 55; // centred on the 110 mm stand
+          origin.x = 54.9;
+          // lift so the panel sits in the face, not on the table
+          origin.addScaledVector(up, 38.5);
+
           const panel = new THREE.Group();
           panel.matrixAutoUpdate = false;
           panel.matrix.makeBasis(new THREE.Vector3(1, 0, 0), up, n).setPosition(origin);
 
-          // metal back body, a little inset from the glass
+          // thin dark body recessed slightly into the wedge
           const body = new THREE.Mesh(
-            keep(new THREE.BoxGeometry(PANEL.w - 24, PANEL.h - 14, PANEL.body)),
-            keep(new THREE.MeshStandardMaterial({ color: 0x3a3f48, roughness: 0.45, metalness: 0.6 })),
+            keep(new THREE.BoxGeometry(PANEL.w - 1.5, PANEL.h - 1.5, PANEL.body)),
+            keep(new THREE.MeshStandardMaterial({ color: 0x1a1c22, roughness: 0.55, metalness: 0.25 })),
           );
-          body.position.set(0, PANEL.h / 2, PANEL.body / 2);
+          body.position.set(0, 0, -PANEL.body / 2 + 0.4);
           panel.add(body);
 
-          // black glass front with rounded corners
-          const r = 9;
+          // black bezel / glass front with soft rounded corners
+          const r = 3.2;
           const [w, h] = [PANEL.w, PANEL.h];
           const s = new THREE.Shape();
-          s.moveTo(-w / 2 + r, 0);
-          s.lineTo(w / 2 - r, 0);
-          s.quadraticCurveTo(w / 2, 0, w / 2, r);
-          s.lineTo(w / 2, h - r);
-          s.quadraticCurveTo(w / 2, h, w / 2 - r, h);
-          s.lineTo(-w / 2 + r, h);
-          s.quadraticCurveTo(-w / 2, h, -w / 2, h - r);
-          s.lineTo(-w / 2, r);
-          s.quadraticCurveTo(-w / 2, 0, -w / 2 + r, 0);
+          s.moveTo(-w / 2 + r, -h / 2);
+          s.lineTo(w / 2 - r, -h / 2);
+          s.quadraticCurveTo(w / 2, -h / 2, w / 2, -h / 2 + r);
+          s.lineTo(w / 2, h / 2 - r);
+          s.quadraticCurveTo(w / 2, h / 2, w / 2 - r, h / 2);
+          s.lineTo(-w / 2 + r, h / 2);
+          s.quadraticCurveTo(-w / 2, h / 2, -w / 2, h / 2 - r);
+          s.lineTo(-w / 2, -h / 2 + r);
+          s.quadraticCurveTo(-w / 2, -h / 2, -w / 2 + r, -h / 2);
           const glass = new THREE.Mesh(
             keep(
               new THREE.ExtrudeGeometry(s, {
                 depth: PANEL.glass,
                 bevelEnabled: true,
-                bevelSize: 0.6,
-                bevelThickness: 0.6,
-                bevelSegments: 3,
-                curveSegments: 10,
+                bevelSize: 0.35,
+                bevelThickness: 0.35,
+                bevelSegments: 2,
+                curveSegments: 8,
               }),
             ),
             keep(
               new THREE.MeshPhysicalMaterial({
                 color: 0x07080b,
-                roughness: 0.12,
-                metalness: 0.1,
+                roughness: 0.14,
+                metalness: 0.08,
                 clearcoat: 1,
-                clearcoatRoughness: 0.08,
+                clearcoatRoughness: 0.1,
               }),
             ),
           );
-          glass.position.z = PANEL.body;
+          glass.position.z = 0.15;
           panel.add(glass);
 
-          // the counter screen itself, lit from within
+          // active area inset from the bezel
           const tex = keep(await new THREE.TextureLoader().loadAsync("/models/screen.jpg"));
           if (disposed) return renderer.dispose();
           tex.colorSpace = THREE.SRGBColorSpace;
           tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+          const sw = PANEL.w - PANEL.bezel * 2;
+          const sh = PANEL.h - PANEL.bezel * 2;
           const screen = new THREE.Mesh(
-            keep(new THREE.PlaneGeometry(PANEL.screenW, PANEL.screenH)),
+            keep(new THREE.PlaneGeometry(sw, sh)),
             keep(new THREE.MeshBasicMaterial({ map: tex, toneMapped: false })),
           );
-          screen.position.set(0, PANEL.h / 2 + PANEL.screenLift, PANEL.body + PANEL.glass + 0.75);
+          screen.position.set(0, PANEL.screenLift, PANEL.glass + 0.55);
           panel.add(screen);
 
           rig.add(panel);
@@ -207,18 +241,18 @@ export function Hardware() {
           return keep(new THREE.CanvasTexture(c));
         })();
         const shadow = new THREE.Mesh(
-          keep(new THREE.PlaneGeometry(size.x * 1.6, size.z * 1.9)),
+          keep(new THREE.PlaneGeometry(size.x * 1.3, size.z * 1.5)),
           keep(new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false })),
         );
         shadow.rotation.x = -Math.PI / 2;
         shadow.position.set(center.x, 0.3, center.z);
         scene.add(shadow);
 
-        // three-quarter front view
+        // three-quarter view matching the desk photos (slightly from the side + above)
         const radius = size.length() / 2;
-        const dist = (radius / Math.sin(THREE.MathUtils.degToRad(camera.fov / 2))) * 0.82;
-        controls.target.set(center.x, center.y * 0.9, center.z);
-        const home = new THREE.Vector3(0.62, 0.42, 1).normalize().multiplyScalar(dist).add(controls.target);
+        const dist = (radius / Math.sin(THREE.MathUtils.degToRad(camera.fov / 2))) * distance;
+        controls.target.set(center.x, center.y * 0.85, center.z);
+        const home = new THREE.Vector3(0.95, 0.38, 0.85).normalize().multiplyScalar(dist).add(controls.target);
         camera.position.copy(home);
         camera.near = dist / 40;
         camera.far = dist * 8;
@@ -290,36 +324,17 @@ export function Hardware() {
       near.disconnect();
       cleanup();
     };
-  }, []);
+  }, [distance]);
 
   return (
-    <section className="hw" id="hardware" aria-label="Counter hardware">
-      <div className="hw-copy">
-        <p className="eyebrow">Hardware</p>
-        <h2>The counter, on the counter</h2>
-        <p className="hw-lede">
-          A 7-inch touch display on a 3D-printed stand, angled for the customer. Drag the model to look around it.
-        </p>
-        <ul className="hw-kit">
-          {KIT.map((k) => (
-            <li key={k.name}>
-              <span className="tx">
-                <strong>{k.name}</strong>
-                <small>{k.note}</small>
-              </span>
-              {k.size && <span className="dim">{k.size}</span>}
-            </li>
-          ))}
-        </ul>
-      </div>
-
-      <div className="hw-stage" ref={wrapRef}>
-        <canvas ref={canvasRef} className="hw-canvas" aria-label="3D model of the assembled TarangAI counter device" role="img" />
-        {status !== "ready" && (
-          <div className="hw-status" aria-live="polite">
-            {status === "error" ? "3D preview isn't available in this browser" : "Loading 3D model…"}
-          </div>
-        )}
+    <div className={`dev-model ${className}`.trim()} ref={wrapRef}>
+      <canvas ref={canvasRef} className="hw-canvas" aria-label="3D model of the assembled TarangAI counter device" role="img" />
+      {status !== "ready" && (
+        <div className="hw-status" aria-live="polite">
+          {status === "error" ? "3D preview isn't available in this browser" : "Loading 3D model…"}
+        </div>
+      )}
+      {hint && (
         <span className="hw-hint" aria-hidden>
           <svg viewBox="0 0 20 20">
             <path d="M3 10a7 3.2 0 0 0 14 0M17 10a7 3.2 0 0 0-14 0" fill="none" stroke="currentColor" strokeWidth="1.5" strokeDasharray="2 2.4" />
@@ -327,7 +342,7 @@ export function Hardware() {
           </svg>
           Drag to rotate
         </span>
-      </div>
-    </section>
+      )}
+    </div>
   );
 }

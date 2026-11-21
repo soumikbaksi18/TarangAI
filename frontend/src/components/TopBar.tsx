@@ -7,6 +7,8 @@ import { useEffect, useState } from "react";
 import { useDevicePreview } from "@/components/DeviceFrame";
 import { Sheet } from "@/components/Sheet";
 import { eyebrow, iconBtn } from "@/components/ui";
+import { WifiMenuItem } from "@/components/wifi/WifiMenuItem";
+import { WifiSheet } from "@/components/wifi/WifiSheet";
 import { api } from "@/lib/api";
 import type { Status } from "@/lib/types";
 import { usePersistent } from "@/lib/usePersistent";
@@ -42,6 +44,7 @@ export function Logo({ compact = false }: { compact?: boolean }) {
  */
 export function TopBar({ center, actions }: { center?: React.ReactNode; actions?: React.ReactNode }) {
   const [menu, setMenu] = useState(false);
+  const [wifi, setWifi] = useState(false);
   const [status, setStatus] = useState<Status | null>(null);
   const [offline, setOffline] = useState(false);
 
@@ -70,7 +73,17 @@ export function TopBar({ center, actions }: { center?: React.ReactNode; actions?
           </button>
         </div>
       </header>
-      <MenuSheet open={menu} onClose={() => setMenu(false)} status={status} offline={offline} />
+      <MenuSheet
+        open={menu}
+        onClose={() => setMenu(false)}
+        onOpenWifi={() => {
+          setMenu(false);
+          setWifi(true);
+        }}
+        status={status}
+        offline={offline}
+      />
+      <WifiSheet open={wifi} onClose={() => setWifi(false)} />
     </>
   );
 }
@@ -78,11 +91,13 @@ export function TopBar({ center, actions }: { center?: React.ReactNode; actions?
 function MenuSheet({
   open,
   onClose,
+  onOpenWifi,
   status,
   offline,
 }: {
   open: boolean;
   onClose: () => void;
+  onOpenWifi: () => void;
   status: Status | null;
   offline: boolean;
 }) {
@@ -148,6 +163,8 @@ function MenuSheet({
           <span className={`block size-5 rounded-full bg-white shadow transition ${preview ? "translate-x-5" : ""}`} />
         </span>
       </button>
+
+      <WifiMenuItem onOpen={onOpenWifi} />
 
       <p className={`${eyebrow} mb-2 mt-6`}>Services</p>
       <div className="space-y-2.5 rounded-2xl bg-surface-2 p-4">

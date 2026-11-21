@@ -1,8 +1,11 @@
 "use client";
 
 import { Ban, Loader2, Send, ShoppingBasket } from "lucide-react";
+import Image from "next/image";
 import { btnPrimary } from "@/components/ui";
+import { imageUrl } from "@/lib/api";
 import { lang, rupees } from "@/lib/languages";
+import { PRODUCT_PHOTOS, productPhoto } from "@/lib/productPhotos";
 import type { SessionState } from "@/lib/types";
 
 const STAGE_NOTE: Record<string, { text: string; tone: string }> = {
@@ -64,12 +67,29 @@ export function BasketCard({
         )}
         {items.map((it) => {
           const out = it.status === "out_of_stock";
+          const src = productPhoto(it.sku) ?? imageUrl(it.image);
+          const fit = PRODUCT_PHOTOS[it.sku]?.fit ?? "cover";
           return (
             <li
               key={it.sku}
               className={`fade-up flex items-center gap-3 rounded-2xl bg-surface p-2 shadow-[0_1px_2px_rgba(16,24,40,.05),0_4px_12px_-6px_rgba(36,48,110,.12)] ${out ? "opacity-55" : ""}`}
             >
-              <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-surface-2 text-2xl">{it.emoji}</span>
+              <span
+                className={`relative size-11 shrink-0 overflow-hidden rounded-xl ${fit === "contain" ? "bg-[#F6F6F9]" : "bg-surface-2"}`}
+              >
+                {src ? (
+                  <Image
+                    src={src}
+                    alt=""
+                    fill
+                    unoptimized
+                    sizes="44px"
+                    className={`${fit === "contain" ? "object-contain p-0.5 mix-blend-multiply" : "object-cover"} ${out ? "opacity-40 grayscale" : ""}`}
+                  />
+                ) : (
+                  <span className="grid h-full place-items-center text-2xl">{it.emoji}</span>
+                )}
+              </span>
               <div className="min-w-0 flex-1">
                 <p className={`truncate text-base font-medium leading-tight text-ink ${out ? "line-through" : ""}`}>{it.name_customer}</p>
                 <p className="truncate text-[13px] text-muted">

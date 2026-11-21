@@ -1,43 +1,13 @@
 "use client";
 
-import {
-  Apple,
-  ArrowRight,
-  Ban,
-  Candy,
-  Carrot,
-  Check,
-  Cookie,
-  CupSoda,
-  Flame,
-  Loader2,
-  Milk,
-  Minus,
-  Plus,
-  ShoppingBag,
-  SprayCan,
-  Wheat,
-  X,
-  type LucideIcon,
-} from "lucide-react";
+import { ArrowRight, Ban, Check, Loader2, Minus, Plus, ShoppingBag, X } from "lucide-react";
+import Image from "next/image";
 import { useState } from "react";
 import { btnPrimary } from "@/components/ui";
+import { imageUrl } from "@/lib/api";
 import { lang, rupees } from "@/lib/languages";
+import { PRODUCT_PHOTOS, productPhoto } from "@/lib/productPhotos";
 import type { Line, LineStatus, SessionState } from "@/lib/types";
-
-/** Each shelf gets a line icon on a tinted tile, so a basket reads at a glance. */
-const SHELF: Record<string, { icon: LucideIcon; tile: string }> = {
-  Vegetables: { icon: Carrot, tile: "bg-[#FDECEA] text-[#C23A2B]" },
-  Fruits: { icon: Apple, tile: "bg-[#EAF7EE] text-[#1E7A45]" },
-  Staples: { icon: Wheat, tile: "bg-[#FFF3E3] text-[#A65E0B]" },
-  Dairy: { icon: Milk, tile: "bg-[#EAF2FF] text-[#2F64C8]" },
-  Snacks: { icon: Cookie, tile: "bg-[#FFF3E3] text-[#A65E0B]" },
-  Beverages: { icon: CupSoda, tile: "bg-[#E9F6FB] text-[#1D7896]" },
-  Chocolates: { icon: Candy, tile: "bg-[#eef2fe] text-[#4a63d8]" },
-  Household: { icon: SprayCan, tile: "bg-[#F2F3F7] text-[#5E6270]" },
-  Spices: { icon: Flame, tile: "bg-[#FDECEA] text-[#C23A2B]" },
-};
-const shelf = (category: string) => SHELF[category] ?? { icon: ShoppingBag, tile: "bg-[#F2F3F7] text-[#5E6270]" };
 
 const LOOSE = new Set(["kg", "litre"]);
 const step = (it: Line) => (LOOSE.has(it.unit) ? 0.5 : 1);
@@ -119,12 +89,27 @@ export function OrderCard({
                 const out = it.status === "out_of_stock";
                 const isPacked = it.status === "packed";
                 const isNew = it.sku === seen.fresh && editable;
-                const { icon: Icon, tile } = shelf(it.category);
+                const src = productPhoto(it.sku) ?? imageUrl(it.image);
+                const fit = PRODUCT_PHOTOS[it.sku]?.fit ?? "cover";
                 return (
                   <li key={it.sku} className={`rounded-2xl px-3 ${isNew ? "item-new" : ""}`}>
                     <div className={`flex items-center gap-3 py-3 ${i ? "border-t border-line" : ""} ${out ? "opacity-50" : ""}`}>
-                      <span className={`grid size-10 shrink-0 place-items-center rounded-xl ${tile}`} aria-hidden>
-                        <Icon className="size-5" strokeWidth={1.8} />
+                      <span
+                        className={`relative size-10 shrink-0 overflow-hidden rounded-xl ${fit === "contain" ? "bg-[#F6F6F9]" : "bg-surface-2"}`}
+                        aria-hidden
+                      >
+                        {src ? (
+                          <Image
+                            src={src}
+                            alt=""
+                            fill
+                            unoptimized
+                            sizes="40px"
+                            className={`${fit === "contain" ? "object-contain p-0.5 mix-blend-multiply" : "object-cover"} ${out ? "opacity-40 grayscale" : ""}`}
+                          />
+                        ) : (
+                          <span className="grid h-full place-items-center text-xl">{it.emoji}</span>
+                        )}
                       </span>
                       <div className="min-w-0 flex-1">
                         <p className={`truncate text-sm font-semibold leading-5 text-ink ${out ? "line-through" : ""}`}>

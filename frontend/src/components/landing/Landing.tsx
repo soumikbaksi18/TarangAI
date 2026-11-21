@@ -2,19 +2,12 @@
 
 import Link from "next/link";
 import { useEffect, useRef } from "react";
+import { Features } from "./Features";
+import { Hardware } from "./Hardware";
 import "./landing.css";
 
-/** Hero grid: the languages Tarang speaks, each in its own script. */
-const HERO_LANGS = [
-  { native: "हिन्दी", name: "Hindi" },
-  { native: "தமிழ்", name: "Tamil" },
-  { native: "ಕನ್ನಡ", name: "Kannada" },
-  { native: "తెలుగు", name: "Telugu" },
-  { native: "বাংলা", name: "Bengali" },
-  { native: "मराठी", name: "Marathi" },
-  { native: "ગુજરાતી", name: "Gujarati" },
-  { native: "മലയാളം", name: "Malayalam" },
-];
+/** What Tarang does, scrolling above the headline. */
+const TICKER = ["Voice billing", "Live translation", "Stock matching", "Shopkeeper readout", "UPI checkout", "11 languages"];
 
 const ALL_LANGS = [
   { native: "English", greet: "Hello", name: "English" },
@@ -381,6 +374,7 @@ export function Landing() {
       { rootMargin: "0px 0px -12% 0px" },
     );
     root.querySelectorAll(".reveal").forEach((el) => io.observe(el));
+    root.classList.add("reveal-on");
 
     function loop(now: number) {
       if (!state.alive) return;
@@ -443,7 +437,7 @@ export function Landing() {
       window.removeEventListener("scroll", onScrollPassive);
       window.removeEventListener("resize", onResize);
       io.disconnect();
-      root.classList.remove("ready");
+      root.classList.remove("ready", "reveal-on");
       snap.forEach((html, el) => {
         el.innerHTML = html;
       });
@@ -480,6 +474,7 @@ export function Landing() {
 
         <nav className="navlinks" aria-label="Primary">
           <a href="#product">Product</a>
+          <a href="#hardware">Hardware</a>
           <a href="#languages">Languages</a>
           <a href="#merchants">Merchants</a>
           <a href="#security">Security</a>
@@ -498,22 +493,82 @@ export function Landing() {
 
       <main>
         <section className="hero" id="hero">
-          <h1 id="h1">
-            Meet <span className="hl">Tarang</span>, your AI teammate
-            <br />
-            for every kirana counter
-          </h1>
-          <p className="trust fade-up">Talks to customers in 11 Indian languages</p>
-          <div className="hero-cta fade-up">
-            <DemoBtn className="lg" label="Try the counter" />
+          {/* sound waves (tarang) pulsing in from both edges */}
+          <div className="waves-l" aria-hidden>
+            {Array.from({ length: 14 }, (_, i) => (
+              <i key={i} style={{ width: 70 + i * 22, animationDelay: `${i * 0.25}s` }} />
+            ))}
+          </div>
+          <div className="waves-r" aria-hidden>
+            {Array.from({ length: 14 }, (_, i) => (
+              <i key={i} style={{ width: 70 + i * 22, animationDelay: `${i * 0.25}s` }} />
+            ))}
           </div>
 
-          <div className="logos" aria-label="Languages Tarang speaks">
-            {HERO_LANGS.map((l) => (
-              <span key={l.name} className="fade-up" title={l.name}>
-                {l.native}
+          <div className="hero-in">
+            <div className="ticker fade-up" aria-hidden>
+              <div className="ticker-track">
+                {[0, 1].map((k) => (
+                  <div className="ticker-row" key={k}>
+                    {TICKER.map((t) => (
+                      <span key={t}>{t}</span>
+                    ))}
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <h1 id="h1">
+              Meet <span className="hl">Tarang</span>, your AI teammate{" "}
+              <br />
+              for every kirana counter
+            </h1>
+
+            <p className="hero-sub fade-up">
+              Customers speak in their own language. Tarang fills the basket, tells the shopkeeper what to pack, and
+              collects the exact total on UPI.
+            </p>
+
+            <div className="hero-ctas fade-up">
+              <DemoBtn className="lg" label="Try the counter" />
+              <a href="#product" className="book">
+                <span className="book-orb" aria-hidden />
+                <span className="book-tx">
+                  <strong>See how a sale works</strong>
+                  <small>
+                    <span className="gdot" aria-hidden />4 steps, voice to UPI
+                  </small>
+                </span>
+              </a>
+            </div>
+
+            <p className="built-row fade-up">
+              <span className="built">
+                <span>Built with</span>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src="/brands/sarvam.svg" alt="Sarvam AI" className="b-sarvam" />
+                <i aria-hidden />
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src="/brands/cashfree.svg" alt="Cashfree Payments" className="b-cashfree" />
               </span>
-            ))}
+            </p>
+          </div>
+
+          <div className="speaks fade-up">
+            <p>Speaks with customers in</p>
+            <div className="speaks-mq" aria-label="Languages Tarang speaks">
+              <div className="speaks-track">
+                {[0, 1].map((k) => (
+                  <div className="speaks-row" key={k} aria-hidden={k === 1}>
+                    {ALL_LANGS.map((l) => (
+                      <span key={l.name} title={l.name}>
+                        {l.native}
+                      </span>
+                    ))}
+                  </div>
+                ))}
+              </div>
+            </div>
           </div>
         </section>
 
@@ -528,23 +583,61 @@ export function Landing() {
           </div>
         </section>
 
+        <div className="below below-feat">
+          <Features />
+        </div>
+
         <section className="split" id="split">
           <div className="l">
+            <p className="split-eyebrow">For kirana operators</p>
             <h2 id="h2">
               AI teammate that sells
               <br />
               like you speak
             </h2>
             <div id="row">
-              <h3>Kirana operators</h3>
-              <p>
-                <strong>Hear every customer. Bill in your language. Collect on UPI.</strong> Tarang runs speech,
-                translation, inventory match, and checkout — so your counter stays focused on packing and people.
+              <p className="lede">
+                Tarang handles speech, translation, stock matching and checkout, so the counter stays focused on
+                packing and people.
               </p>
+              <ul className="points">
+                <li>
+                  <span className="pt-ic" aria-hidden>
+                    <svg viewBox="0 0 20 20"><path d="M10 2.5a2.5 2.5 0 0 1 2.5 2.5v5a2.5 2.5 0 0 1-5 0V5A2.5 2.5 0 0 1 10 2.5ZM5 9.5a5 5 0 0 0 10 0M10 14.5v3" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" /></svg>
+                  </span>
+                  <span>
+                    <strong>Hear every customer</strong>
+                    In 11 languages, without asking which one
+                  </span>
+                </li>
+                <li>
+                  <span className="pt-ic" aria-hidden>
+                    <svg viewBox="0 0 20 20"><path d="M3.5 5h8M7.5 3v2M5.5 5c.6 3 2.4 5.2 5 6.5M9.5 5c-.6 3-2.6 5.6-6 7M11 17l3.3-8 3.2 8M12.2 14.5h4.3" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
+                  </span>
+                  <span>
+                    <strong>Bill in your language</strong>
+                    The order is read back to you, line by line
+                  </span>
+                </li>
+                <li>
+                  <span className="pt-ic" aria-hidden>
+                    <svg viewBox="0 0 20 20"><path d="M3 3h5v5H3zM12 3h5v5h-5zM3 12h5v5H3zM12 12h2v2h-2zM15 15h2v2h-2z" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" /></svg>
+                  </span>
+                  <span>
+                    <strong>Collect on UPI</strong>
+                    A QR for the exact total, confirmed on screen
+                  </span>
+                </li>
+              </ul>
+              <DemoBtn className="lg on-dark" label="Try the counter" />
             </div>
           </div>
           <div className="r">
             <div className="mock" aria-label="Example sale on the counter screen">
+              <div className="mock-top">
+                <span className="live" aria-hidden />
+                Live at the counter
+              </div>
               <div className="bubble cust" lang="ta">
                 <span className="who">Customer · தமிழ்</span>
                 ரெண்டு கிலோ தக்காளி, ஒரு பால், ஒரு கிலோ அரிசி
@@ -574,7 +667,10 @@ export function Landing() {
                   <strong>₹170</strong>
                 </div>
                 <div className="paid">
-                  <span className="tick" aria-hidden />
+                  <svg className="tick" viewBox="0 0 16 16" aria-hidden>
+                    <circle cx="8" cy="8" r="8" fill="#1fa45a" />
+                    <path d="m4.8 8.2 2.1 2.1 4.3-4.4" fill="none" stroke="#fff" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
                   Paid by UPI
                 </div>
               </div>
@@ -583,6 +679,8 @@ export function Landing() {
         </section>
 
         <div className="below">
+          <Hardware />
+
           <section className="sec" id="product">
             <p className="eyebrow reveal">How a sale works</p>
             <h2 className="reveal">From a spoken order to a UPI payment, in four steps</h2>
@@ -656,7 +754,14 @@ export function Landing() {
 
           <footer className="foot">
             <span>© 2026 TarangAI</span>
-            <span>Speech by Sarvam · Payments by Cashfree</span>
+            <span className="built">
+              <span>Built with</span>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/brands/sarvam.svg" alt="Sarvam AI" className="b-sarvam" />
+              <i aria-hidden />
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/brands/cashfree.svg" alt="Cashfree Payments" className="b-cashfree" />
+            </span>
           </footer>
         </div>
       </main>

@@ -1,16 +1,15 @@
 """The merchant app: onboarding (Cashfree terminal) and inventory management."""
 
+import asyncio
 import logging
-import uuid
-from pathlib import Path
 
-from fastapi import APIRouter, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Response, UploadFile
 from pydantic import BaseModel, Field
 
 from app.core.config import get_settings
 from app.core.languages import LANGUAGES
 from app.data.inventory import UNITS, categories
-from app.services import cashfree, catalog, llm, merchant, product_ai, sarvam, shelf
+from app.services import camera, cashfree, catalog, llm, merchant, photos, product_ai, sarvam, shelf
 from app.services.serialize import item_dict
 
 log = logging.getLogger(__name__)
@@ -18,7 +17,6 @@ log = logging.getLogger(__name__)
 router = APIRouter(prefix="/merchant", tags=["merchant"])
 
 MAX_IMAGE_BYTES = 8 * 1024 * 1024
-IMAGE_TYPES = {"image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp"}
 
 
 # ---------------------------------------------------------------- onboarding
@@ -48,7 +46,7 @@ def _profile_response() -> dict:
         "onboarded": merchant.onboarded(),
         "profile": merchant.public_profile(),
         "cashfree": {"enabled": cashfree.enabled(), "env": s.cashfree_env, "terminal": cashfree.terminal_status()},
-        "integrations": {"sarvam": sarvam.enabled(), "llm": llm.enabled()},
+        "integrations": {"sarvam": sarvam.enabled(), "llm": llm.enabled(), "camera": camera.enabled()},
     }
 
 
@@ -226,17 +224,11 @@ async def understand_scan(
     data, mime = (await _read_image(image)) if image is not None else (None, "image/jpeg")
     if not data and not barcode:
         raise HTTPException(422, "Send a photo or a barcode.")
-    off = await product_ai.lookup_barcode(barcode) if barcode else None
     try:
-        drafts = await product_ai.drafts_from_photo(data, mime, barcode, off)
+        return await product_ai.scan(data, mime, barcode)
     except Exception as exc:
         log.exception("scan identification failed")
         raise HTTPException(502, "Could not identify the product. Try again or add it by voice.") from exc
-    image_url = _save_image(data, mime) if data and drafts else ""
-    for d in drafts:
-        if image_url:
-            d["image"] = image_url  # the merchant's own photo beats a database photo
-    return {"drafts": drafts, "barcode_product": off, "image": image_url}
 
 
 @router.post("/uploads")
@@ -246,7 +238,7 @@ async def upload_photo(image: UploadFile = File(...)) -> dict:
 
 async def _read_image(image: UploadFile) -> tuple[bytes, str]:
     mime = (image.content_type or "").lower()
-    if mime not in IMAGE_TYPES:
+    if mime not in photos.IMAGE_TYPES:
         raise HTTPException(415, "Send a JPEG, PNG or WebP photo.")
     data = await image.read()
     if not data:
@@ -256,13 +248,46 @@ async def _read_image(image: UploadFile) -> tuple[bytes, str]:
     return data, mime
 
 
-def _save_image(data: bytes, mime: str) -> str:
-    folder = Path(get_settings().uploads_dir)
-    folder.mkdir(parents=True, exist_ok=True)
-    name = f"{uuid.uuid4().hex}{IMAGE_TYPES[mime]}"
-    (folder / name).write_bytes(data)
-    return f"/uploads/{name}"
-
-
 async def _store_image(image: UploadFile) -> str:
-    return _save_image(*(await _read_image(image)))
+    return photos.save(*(await _read_image(image)))
+
+
+# ---------------------------------------------------------------- add product: counter camera (RTSP)
+
+def _camera() -> camera.CounterCamera:
+    if not camera.enabled():
+        raise HTTPException(404, "No counter camera is set up. Add COUNTER_CAMERA_URL to the backend's .env.")
+    return camera.get()
+
+
+@router.get("/camera")
+async def camera_status(after: int | None = None, cam: camera.CounterCamera = Depends(_camera)) -> dict:
+    """Polled by the scan screen. Polling keeps the camera on; new scans since `after` are returned."""
+    cam.watch(asyncio.get_running_loop())
+    return cam.status(after)
+
+
+@router.get("/camera/frame")
+def camera_frame(cam: camera.CounterCamera = Depends(_camera)) -> Response:
+    jpeg = cam.preview()
+    if jpeg is None:
+        raise HTTPException(503, "The counter camera has no picture yet.")
+    return Response(jpeg, media_type="image/jpeg", headers={"Cache-Control": "no-store"})
+
+
+@router.post("/camera/scan")
+async def camera_scan(cam: camera.CounterCamera = Depends(_camera)) -> dict:
+    """Scan what is on the counter now, without waiting for something new to be put down."""
+    cam.watch(asyncio.get_running_loop())
+    try:
+        cam.scan_now()
+    except camera.CameraError as exc:
+        raise HTTPException(409, str(exc)) from exc
+    return cam.status()
+
+
+@router.post("/camera/relearn")
+def camera_relearn(cam: camera.CounterCamera = Depends(_camera)) -> dict:
+    """The counter is empty now: use this as the picture to compare with."""
+    cam.relearn()
+    return cam.status()

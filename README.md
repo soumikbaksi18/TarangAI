@@ -21,6 +21,8 @@ the shopkeeper packs in their own language, and the customer pays by UPI with a 
 
 <sub>Voice, language and AI by <b>Sarvam AI</b> · Payments by <b>Cashfree</b></sub>
 
+🏆 **2nd Place, Cashfree × Sarvam AI Buildathon** · [▶ Watch the demo](https://x.com/DsouzaJovian/status/2124176594784899157)
+
 </div>
 
 ---
@@ -157,8 +159,28 @@ A phone app for the shop owner. On a laptop it opens in a phone frame.
   - **Scan.** Photograph a pack and Sarvam Vision reads it. A barcode the phone detects is looked up on [Open Food Facts](https://world.openfoodfacts.org).
   - **Speak.** "Five kilos of tomato, forty a kilo" in any language. Sarvam transcribes, and Sarvam-105B extracts the products.
   - **Type.** Free text in any language, or a blank form.
+- **Counter camera (RTSP).** With a camera over the counter, put a product down and it is scanned: no phone needed. See [below](#counter-camera-rtsp).
 - **No duplicates.** A product already on the shelf is restocked rather than added twice.
 - **Ready for voice orders straight away.** New products get names in 6 languages (Sarvam Translate) and romanised spellings (Sarvam-105B).
+
+### 📷 Counter camera (RTSP)
+
+Point any RTSP (CCTV / IP) camera at the counter and set `COUNTER_CAMERA_URL` in `backend/.env`. **Add → Scan** in the merchant app then shows the live counter:
+
+```
+RTSP camera ─► reader thread ─► placement detection ─► crop ─► barcode + Sarvam Vision ─► draft to check
+ (H.264/265)   newest frame,     OpenCV, compares with          (same path as a phone photo)
+               reconnects        the empty counter
+```
+
+- **Notices products by itself.** Each picture is compared with the empty counter. It waits for the picture to be still, so a hand reaching in doesn't trigger a scan, and it ignores products being taken away.
+- **Never lags.** Only the newest frame is kept, so a slow scan can't delay the video.
+- **Survives outages.** If the camera or network drops, it reconnects with a growing wait.
+- **Only on while the scan screen is open.** The camera is released about 15 seconds after the screen closes.
+
+The camera must stay fixed, and products go down one at a time with the label facing it. To try it without an RTSP camera, set `COUNTER_CAMERA_URL=0` to use the computer's webcam.
+
+> **Security:** the backend has no login, so anyone who can reach it can open the camera picture while the camera is on. Keep it on the shop's own network, and don't set a camera while the backend is exposed through a public tunnel.
 
 ### 🖥️ Kiosk hardware
 
@@ -210,6 +232,7 @@ flowchart LR
     PA --> DB
     AG <--> SV
     PA <--> SV
+    CAM["RTSP counter camera"] -- "frames" --> PA
     OR <--> SV
     OR <--> CF
     CF -- "webhook" --> OR
@@ -227,6 +250,9 @@ TarangAI/
 │   │   ├── cashfree.py      Cashfree client: terminal, orders, UPI QR, status, simulator, webhooks
 │   │   ├── merchant.py      merchant profile + Cashfree terminal onboarding
 │   │   ├── product_ai.py    voice / text / photo → product drafts
+│   │   ├── camera.py        RTSP counter camera: read, reconnect, scan what is put down
+│   │   ├── placement.py     notices a product being put on the counter (OpenCV)
+│   │   ├── photos.py        product photos on disk
 │   │   ├── catalog.py       fuzzy search across every name of every item
 │   │   └── shelf.py         inventory persistence + multilingual names
 │   └── tests/               offline test suite (pytest)
@@ -264,6 +290,8 @@ Open **http://localhost:3000/app** for the counter and **http://localhost:3000/s
 | `SARVAM_LLM_REASONING_EFFORT` | `none` (fastest) · `low` · `medium` · `high` | `none` |
 | `SARVAM_VISION_MODEL` | Product photo recognition | `gemma4` |
 | `SARVAM_TTS_SPEAKER` | The spoken voice | `priya` |
+| `COUNTER_CAMERA_URL` | Counter camera: `rtsp://user:password@ip:554/path`, or `0` for a webcam (optional) | none (off) |
+| `COUNTER_CAMERA_MIN_AREA` | Smallest product to notice, as a share of the picture | `0.01` |
 | `CASHFREE_APP_ID` / `CASHFREE_SECRET_KEY` | Real Cashfree orders and UPI QR | none (demo mode) |
 | `CASHFREE_ENV` | `sandbox` or `production` | `sandbox` |
 | `CASHFREE_TERMINAL_ID` | Raise QRs on a Cashfree terminal (optional; onboarding can create one) | none |
@@ -327,6 +355,10 @@ Merchant side: open `/shop`, onboard the store (this creates the Cashfree termin
 | `POST` | `/merchant/inventory/{sku}/stock` | Change stock |
 | `POST` | `/merchant/inventory/voice` | Speech or text → product drafts (Sarvam STT + Sarvam-105B) |
 | `POST` | `/merchant/inventory/scan` | Photo and/or barcode → product draft (Sarvam Vision + Open Food Facts) |
+| `GET` | `/merchant/camera?after=N` | Counter camera state + scans after id N (polling keeps the camera on) |
+| `GET` | `/merchant/camera/frame` | The camera's latest picture (JPEG) |
+| `POST` | `/merchant/camera/scan` | Scan what is on the counter now |
+| `POST` | `/merchant/camera/relearn` | The counter is empty: learn it again |
 | `POST` | `/merchant/uploads` | Upload a product photo |
 
 </details>

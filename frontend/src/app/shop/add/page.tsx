@@ -3,12 +3,13 @@
 import { Check, Keyboard, Loader2, Mic, PenLine, Plus, ScanLine, Sparkles } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
+import { CounterCapture } from "@/components/shop/CounterCapture";
 import { DraftCard, type EditableDraft, missingFields } from "@/components/shop/DraftCard";
 import { ProductThumb } from "@/components/shop/ProductThumb";
 import { ScanCapture } from "@/components/shop/ScanCapture";
 import { ShopScreen } from "@/components/shop/ShopScreen";
 import { VoiceCapture } from "@/components/shop/VoiceCapture";
-import { input, primaryBtn, secondaryBtn } from "@/components/shop/fields";
+import { Chips, input, primaryBtn, secondaryBtn } from "@/components/shop/fields";
 import { merchantApi } from "@/lib/api";
 import { rupees } from "@/lib/languages";
 import type { InventoryItem, ProductDraft } from "@/lib/types";
@@ -33,6 +34,8 @@ export default function AddProductPage() {
   const { merchant } = useRequireOnboarded();
   const lang = merchant?.profile?.merchant_lang;
   const [mode, setMode] = useState<Mode>("scan");
+  const hasCounterCamera = !!merchant?.integrations.camera;
+  const [scanWith, setScanWith] = useState<"counter" | "device">("counter");
   const [drafts, setDrafts] = useState<EditableDraft[]>([]);
   const [categories, setCategories] = useState<string[]>([]);
   const [units, setUnits] = useState<string[]>(FALLBACK_UNITS);
@@ -165,7 +168,26 @@ export default function AddProductPage() {
             ))}
           </div>
           <div className="mt-4">
-            {mode === "scan" && <ScanCapture onDrafts={addDrafts} onUseVoice={() => setMode("voice")} />}
+            {mode === "scan" && hasCounterCamera && (
+              <div className="mb-3">
+                <Chips
+                  value={scanWith}
+                  onChange={setScanWith}
+                  options={[
+                    { value: "counter", label: "Counter camera" },
+                    { value: "device", label: "This device" },
+                  ]}
+                />
+              </div>
+            )}
+            {/* wait for the profile, so the device camera isn't opened just before switching to the counter's */}
+            {mode === "scan" &&
+              merchant &&
+              (hasCounterCamera && scanWith === "counter" ? (
+                <CounterCapture onDrafts={addDrafts} />
+              ) : (
+                <ScanCapture onDrafts={addDrafts} onUseVoice={() => setMode("voice")} />
+              ))}
             {mode === "voice" && <VoiceCapture lang={lang} onDrafts={addDrafts} />}
             {mode === "type" && <TypeCapture onDrafts={addDrafts} onBlank={() => addDrafts([blank()])} />}
           </div>

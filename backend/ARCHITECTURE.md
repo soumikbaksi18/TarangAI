@@ -66,7 +66,7 @@ with a simulate button.
  │   │                          (NDJSON stream) · line edits · send-to-merchant ·
  │   │                          merchant/say · checkout · simulate payment · reset
  │   ├─ payments.py ............. POST /payments/webhook (Cashfree, HMAC-verified)
- │   └─ merchant.py ............ onboarding · inventory CRUD · voice/scan → drafts
+ │   └─ merchant.py ............ onboarding · inventory CRUD · voice/scan/camera → drafts
  ├─ services/
  │   ├─ agent.py ................ the counter agent: Sarvam-105B with tools, rule
  │   │                          fallback, native-language replies
@@ -75,6 +75,10 @@ with a simulate button.
  │   ├─ shelf.py ................ merchant's writes to the shelf (create/update/
  │   │                          restock/remove) + name enrichment via Sarvam/LLM
  │   ├─ product_ai.py ........... merchant speech / photo / barcode → product drafts
+ │   ├─ camera.py ............... RTSP counter camera: reader thread (newest frame,
+ │   │                          reconnect), on only while the scan screen polls
+ │   ├─ placement.py ............ was a product put down? (OpenCV, no model)
+ │   ├─ photos.py ............... product photos on disk, served from /uploads
  │   ├─ catalog.py .............. fuzzy search over every name of every item +
  │   │                          runtime translation cache (_translated_names)
  │   ├─ merchant.py ............. onboarding state, Cashfree terminal registration

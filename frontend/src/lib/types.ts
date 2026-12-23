@@ -148,7 +148,15 @@ export interface MerchantState {
   onboarded: boolean;
   profile: MerchantProfile | null;
   cashfree: { enabled: boolean; env: string; terminal: { terminal_id: number | null; terminal_error: string | null } };
-  integrations: { sarvam: boolean; llm: boolean };
+  integrations: { sarvam: boolean; llm: boolean; camera?: boolean };
+}
+
+/** The RTSP camera over the counter, as the scan screen polls it. */
+export interface CounterCameraStatus {
+  state: "connecting" | "live" | "offline";
+  stage: "learning" | "waiting" | "moving" | "identifying";
+  last_id: number;
+  scans: { id: number; drafts: ProductDraft[]; image: string; error: string | null }[];
 }
 
 export interface ProductDraft {

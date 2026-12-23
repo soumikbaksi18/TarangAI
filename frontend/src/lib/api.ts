@@ -1,4 +1,5 @@
 import type {
+  CounterCameraStatus,
   InventoryItem,
   Language,
   MerchantState,
@@ -132,6 +133,11 @@ export const merchantApi = {
       { method: "POST", body: form },
     );
   },
+  /** Polling this keeps the counter camera on. Pass the last scan id seen to get newer ones. */
+  camera: (after: number | null) =>
+    apiFetch<CounterCameraStatus>(`/merchant/camera${after === null ? "" : `?after=${after}`}`),
+  cameraScan: () => apiFetch<CounterCameraStatus>("/merchant/camera/scan", { method: "POST" }),
+  cameraRelearn: () => apiFetch<CounterCameraStatus>("/merchant/camera/relearn", { method: "POST" }),
   uploadPhoto: (image: Blob) => {
     const form = new FormData();
     form.append("image", image, "product.jpg");
@@ -144,6 +150,9 @@ export function imageUrl(image: string | null | undefined): string | null {
   if (!image) return null;
   return image.startsWith("/") ? `${API_URL}${image}` : image;
 }
+
+/** The counter camera's latest picture. `n` only makes each request unique. */
+export const cameraFrameUrl = (n: number) => `${API_URL}/merchant/camera/frame?n=${n}`;
 
 export function audioUrl(sessionId: string, messageId: number, lang: string) {
   return `${API_URL}/sessions/${sessionId}/audio/${messageId}?lang=${encodeURIComponent(lang)}`;

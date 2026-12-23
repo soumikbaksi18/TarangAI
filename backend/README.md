@@ -21,6 +21,7 @@ Every integration degrades gracefully, so the app runs with any subset of keys:
 - `app/data/inventory.py`: the shop's shelf. One record per item, with names in Hindi, Tamil, Kannada, Telugu, Bengali and Marathi plus romanised spellings. Other languages are translated by Sarvam at runtime and cached.
 - `app/services/agent.py`: the counter agent. It hears (Sarvam STT), understands (Sarvam translate), thinks (Sarvam-105B with tools: `search_inventory`, `add_to_basket`, `set_quantity`, `remove_from_basket`, `mark_unavailable`, `checkout`, which sends the order to the shopkeeper and raises the Cashfree UPI QR) and speaks (Sarvam translate + TTS). Each step is streamed to the UI as NDJSON.
 - `app/services/orders.py`: shopkeeper hand-off, out-of-stock handling, checkout (Cashfree order + dynamic UPI QR), and payment confirmation. Every announcement is spoken to each side in their own language.
+- `app/services/camera.py` and `placement.py`: the optional RTSP counter camera (`COUNTER_CAMERA_URL`). A thread keeps the newest frame and reconnects; when a product is put down it is cropped and sent through the same scan as a phone photo.
 - `app/services/catalog.py`: fuzzy search across every name of every item, plus localised names and units.
 - `app/services/{sarvam,llm,cashfree}.py`: thin API clients.
 - `app/services/store.py`: in-memory sessions (one session = one sale).

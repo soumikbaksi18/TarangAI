@@ -14,7 +14,7 @@ import re
 import httpx
 
 from app.data.inventory import UNITS, categories
-from app.services import catalog, llm, sarvam
+from app.services import catalog, llm, photos, sarvam
 
 log = logging.getLogger(__name__)
 
@@ -59,6 +59,17 @@ async def drafts_from_text(text_en: str, original: str | None = None, source: st
         return [_fallback_draft(text_en)]
     user = f"The shopkeeper said: {original}\nEnglish: {text_en}" if original and original != text_en else f"The shopkeeper said: {text_en}"
     return await _extract(user, source)
+
+
+async def scan(data: bytes | None, mime: str, barcode: str | None) -> dict:
+    """A product photo and/or barcode, from the phone or the counter camera -> drafts, with the photo saved."""
+    off = await lookup_barcode(barcode) if barcode else None
+    drafts = await drafts_from_photo(data, mime, barcode, off)
+    image_url = photos.save(data, mime) if data and drafts else ""
+    for d in drafts:
+        if image_url:
+            d["image"] = image_url  # the merchant's own photo beats a database photo
+    return {"drafts": drafts, "barcode_product": off, "image": image_url}
 
 
 async def drafts_from_photo(image: bytes | None, mime: str, barcode: str | None, off: dict | None) -> list[dict]:

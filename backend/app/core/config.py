@@ -39,6 +39,11 @@ class Settings(BaseSettings):
     sarvam_llm_model: str = "sarvam-105b"
     sarvam_llm_reasoning_effort: str = "none"
 
+    # Counter camera: an RTSP URL, or a webcam number such as "0" for trying it out. Empty = off.
+    counter_camera_url: str = ""
+    # Smallest product to notice, as a share of the picture (0.01 = 1%)
+    counter_camera_min_area: float = 0.01
+
     # Cashfree PG (orders + dynamic UPI QR)
     cashfree_app_id: str = ""
     cashfree_secret_key: str = ""
